@@ -4,7 +4,7 @@ Painel para analisar uma carteira de investimentos brasileira a partir dos extra
 
 - a evolução do patrimônio e do dinheiro colocado;
 - a rentabilidade **ponderada pelo dinheiro** (TIR/MWR) e **por cotas** (TWR);
-- a comparação com CDI, Selic, IPCA, IFIX, Ibovespa, dólar e S&P 500 em reais, com os mesmos aportes e resgates nas mesmas datas;
+- a comparação com CDI, IPCA, IFIX, Ibovespa, dólar e S&P 500 em reais, com os mesmos aportes e resgates nas mesmas datas;
 - o resultado por ativo e por classe (preço médio, lucro ou prejuízo em cada venda, proventos);
 - a posição atual.
 

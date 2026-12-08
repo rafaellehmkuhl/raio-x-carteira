@@ -391,7 +391,7 @@ def ifix_ser():
 usd = bcbser('PTAX')
 usd_map = {x['data']: x['valor'] for x in usd}
 spx = [{'data': x['data'], 'valor': round(x['valor'] * usd_map[x['data']], 2)} for x in ser('^GSPC') if x['data'] in usd_map]
-bench = {'CDI': bcbser('CDI_indice'), 'SELIC': bcbser('SELIC_indice'), 'IPCA': bcbser('IPCA_indice') if 'IPCA_indice' in bcb else [], 'IFIX': ifix_ser(), 'IBOV': ser('^BVSP'), 'USD': usd, 'SP500': spx}
+bench = {'CDI': bcbser('CDI_indice'), 'IPCA': bcbser('IPCA_indice') if 'IPCA_indice' in bcb else [], 'IFIX': ifix_ser(), 'IBOV': ser('^BVSP'), 'USD': usd, 'SP500': spx}
 
 # ---------- alocação atual ----------
 aloc = defaultdict(float)

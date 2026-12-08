@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raio-X da Carteira</title>
-<meta name="claude:search" content="Painel pessoal de investimentos que lê um arquivo JSON da própria carteira e mostra patrimônio, aportes, rentabilidade ajustada por aportes e resgates (método de cotas) e comparação com CDI, Selic, IFIX, Ibovespa, dólar e S&P 500. Inclui simulação de quanto o mesmo dinheiro teria virado em cada índice, retornos mensais, quedas máximas e a lista de operações. Dashboard com barra lateral, cards e gráficos interativos.">
+<meta name="claude:search" content="Painel pessoal de investimentos que lê um arquivo JSON da própria carteira e mostra patrimônio, aportes, rentabilidade ajustada por aportes e resgates (método de cotas) e comparação com CDI, IPCA, IFIX, Ibovespa, dólar e S&P 500. Inclui simulação de quanto o mesmo dinheiro teria virado em cada índice, retornos mensais, quedas máximas e a lista de operações. Dashboard com barra lateral, cards e gráficos interativos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -238,11 +238,11 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     <div class="card s12">
       <details>
         <summary>Formato do arquivo carteira.json</summary>
-        <p class="mut">Datas em AAAA-MM-DD. Valores em reais. Fluxos positivos são aportes, negativos são resgates. Índices são séries de nível (qualquer base): CDI e Selic como índice acumulado, dólar como cotação, S&amp;P 500 já convertido para reais.</p>
+        <p class="mut">Datas em AAAA-MM-DD. Valores em reais. Fluxos positivos são aportes, negativos são resgates. Índices são séries de nível (qualquer base): CDI como índice acumulado, dólar como cotação, S&amp;P 500 já convertido para reais.</p>
 <pre><code>{
   "patrimonio": [{"data":"2024-01-31","valor":85000}, …],
   "fluxos":     [{"data":"2024-02-05","valor":1500}, {"data":"2024-06-10","valor":-15000}, …],
-  "benchmarks": {"CDI":[{"data":"2024-01-31","valor":1000.0}, …], "SELIC":[…], "IPCA":[…], "IFIX":[…], "IBOV":[…], "USD":[…], "SP500":[…]},
+  "benchmarks": {"CDI":[{"data":"2024-01-31","valor":1000.0}, …], "IPCA":[…], "IFIX":[…], "IBOV":[…], "USD":[…], "SP500":[…]},
   "operacoes":  [{"data":"2024-02-05","tipo":"Compra","ativo":"ABCD11","classe":"FII","corretora":"Corretora A","quantidade":10,"preco":99.8,"valor":998}, …],
   "alocacao":   [{"classe":"Tesouro Direto","valor":41000}, …]
 }</code></pre>
@@ -278,7 +278,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const brl=(v,d=0)=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(v,d=1)=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+Math.abs(v*100).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
 const cls=v=>v>=0?'up':'dn';
-const BM=[['CDI','CDI'],['SELIC','Selic'],['IPCA','Inflação (IPCA)'],['IFIX','IFIX'],['IBOV','Ibovespa'],['USD','Dólar'],['SP500','S&P 500 em R$']];
+const BM=[['CDI','CDI'],['IPCA','Inflação (IPCA)'],['IFIX','IFIX'],['IBOV','Ibovespa'],['USD','Dólar'],['SP500','S&P 500 em R$']];
 const by=(a,b)=>a.data<b.data?-1:a.data>b.data?1:0;
 
 function sample(){
@@ -286,11 +286,11 @@ function sample(){
   const g=()=>{let u=0;for(let i=0;i<6;i++)u+=rnd();return(u-3)/Math.sqrt(.5)};
   const cdi={2020:.0022,2021:.0037,2022:.0098,2023:.0102,2024:.0088,2025:.0112,2026:.0116};
   const d=[];for(let y=2020;y<=2026;y++)for(let m=1;m<=12;m++){if(y===2026&&m>11)break;d.push(`${y}-${String(m).padStart(2,'0')}-28`)}
-  const ix={CDI:[1000],SELIC:[1000],IPCA:[100],IFIX:[2800],IBOV:[115000],USD:[4.1],SP500:[13300]};
+  const ix={CDI:[1000],IPCA:[100],IFIX:[2800],IBOV:[115000],USD:[4.1],SP500:[13300]};
   const pat=[{data:d[0],valor:20000}],flu=[{data:d[0],valor:20000}];
   for(let i=1;i<d.length;i++){
     const c=cdi[+d[i].slice(0,4)];
-    const r={CDI:c,SELIC:c-.00004,IPCA:.004+.002*g(),IFIX:.006+.03*g(),IBOV:.007+.055*g(),USD:.003+.035*g(),SP500:.011+.045*g()};
+    const r={CDI:c,IPCA:.004+.002*g(),IFIX:.006+.03*g(),IBOV:.007+.055*g(),USD:.003+.035*g(),SP500:.011+.045*g()};
     for(const k in ix)ix[k].push(ix[k][i-1]*(1+r[k]));
     const rp=.5*c+.3*r.IFIX+.2*r.IBOV+.004*g();
     let f=Math.round((1200+900*rnd())/50)*50;
