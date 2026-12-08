@@ -105,6 +105,12 @@ details summary{cursor:pointer;font-weight:600}
 details p{max-width:80ch}
 pre{background:var(--soft);padding:14px;border-radius:8px;font-size:12.5px;overflow:auto}
 
+/* botão de informação + cartão flutuante */
+.info{display:inline-grid;place-items:center;width:17px;height:17px;min-height:0;padding:0;margin-left:4px;border-radius:50%;border:1px solid var(--mut);background:transparent;color:var(--mut);font:italic 600 11px/1 Georgia,serif;vertical-align:1px;text-transform:none;letter-spacing:0}
+.info:hover,.info[aria-expanded=true]{border-color:var(--acc);color:var(--acc);background:var(--accs)}
+#tip{position:fixed;inset:auto;margin:0;width:min(340px,calc(100vw - 24px));padding:12px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.22);font-size:13px;line-height:1.5;text-transform:none;letter-spacing:0;font-weight:400}
+#tip b{font-weight:600}#tip p{margin:0}#tip p+p{margin-top:6px}
+
 /* gaveta de detalhe */
 #dlg{margin:0 0 0 auto;border:0;border-left:1px solid var(--rule);padding:0;width:min(920px,92vw);height:100vh;max-height:100vh;background:var(--bg);color:var(--ink);box-shadow:-20px 0 60px rgba(0,0,0,.25);overflow:auto;overscroll-behavior:contain}
 #dlg::backdrop{background:rgba(6,10,12,.45)}
@@ -158,23 +164,23 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     <div class="card insight s12"><b></b><p id="headline">Carregando…</p></div>
     <div class="kpis s12" id="kpis"></div>
     <div class="card s8">
-      <div class="ch"><div><h2>Rentabilidade por cotas (TWR) contra os índices</h2><p class="mut">Clique na legenda para esconder um índice; arraste a barra para dar zoom.</p></div></div>
+      <div class="ch"><div><h2>Rentabilidade por cotas (TWR) contra os índices <button type="button" class="info" data-i="rent" aria-label="O que é isto?">i</button></h2><p class="mut">Clique na legenda para esconder um índice; arraste a barra para dar zoom.</p></div></div>
       <div class="fig" style="height:380px"><div id="chRent"></div></div>
     </div>
     <div class="card s4">
-      <div class="ch"><div><h2>Onde o dinheiro está</h2><p class="mut" id="alocNote">Posição mais recente por classe.</p></div></div>
+      <div class="ch"><div><h2>Onde o dinheiro está <button type="button" class="info" data-i="aloc" aria-label="O que é isto?">i</button></h2><p class="mut" id="alocNote">Posição mais recente por classe.</p></div></div>
       <div class="fig" style="height:380px"><div id="chAloc"></div></div>
     </div>
     <div class="card s6">
-      <div class="ch"><div><h2>Patrimônio e dinheiro colocado</h2><p class="mut">A distância entre as linhas é o ganho acumulado em reais.</p></div></div>
+      <div class="ch"><div><h2>Patrimônio e dinheiro colocado <button type="button" class="info" data-i="pat" aria-label="O que é isto?">i</button></h2><p class="mut">A distância entre as linhas é o ganho acumulado em reais.</p></div></div>
       <div class="fig"><div id="chPat"></div></div>
     </div>
     <div class="card s6">
-      <div class="ch"><div><h2>Retorno de cada mês</h2><p class="mut">Barras da carteira; a linha é o CDI do mês.</p></div></div>
+      <div class="ch"><div><h2>Retorno de cada mês <button type="button" class="info" data-i="mes" aria-label="O que é isto?">i</button></h2><p class="mut">Barras da carteira; a linha é o CDI do mês.</p></div></div>
       <div class="fig"><div id="chMes"></div></div>
     </div>
     <div class="card s12">
-      <div class="ch"><div><h2>Quedas a partir do topo</h2><p class="mut">Quanto a cota estava abaixo do maior valor anterior.</p></div></div>
+      <div class="ch"><div><h2>Quedas a partir do topo <button type="button" class="info" data-i="dd" aria-label="O que é isto?">i</button></h2><p class="mut">Quanto a cota estava abaixo do maior valor anterior.</p></div></div>
       <div class="fig" style="height:200px"><div id="chDD"></div></div>
     </div>
   </section>
@@ -182,11 +188,11 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
   <!-- CONTRA OS ÍNDICES -->
   <section class="view" id="v-comparar">
     <div class="card s12">
-      <div class="ch"><div><h2>E se o mesmo dinheiro tivesse ido para outro lugar?</h2><p class="mut">Os mesmos aportes e resgates, nas mesmas datas, aplicados em cada índice. Parte do patrimônio no início do período.</p></div></div>
+      <div class="ch"><div><h2>E se o mesmo dinheiro tivesse ido para outro lugar? <button type="button" class="info" data-i="sim" aria-label="O que é isto?">i</button></h2><p class="mut">Os mesmos aportes e resgates, nas mesmas datas, aplicados em cada índice. Parte do patrimônio no início do período.</p></div></div>
       <div class="fig" style="height:420px"><div id="chSim"></div></div>
     </div>
     <div class="card s12">
-      <div class="ch"><h2>Valor final em cada destino</h2></div>
+      <div class="ch"><h2>Valor final em cada destino <button type="button" class="info" data-i="simT" aria-label="O que é isto?">i</button></h2></div>
       <div class="tw free"><table><thead><tr><th>Destino</th><th class="n">Teria hoje</th><th class="n">Diferença</th><th class="n">TIR a.a.</th><th class="n">TIR acum.</th><th class="n">TWR</th></tr></thead><tbody id="simT"></tbody></table></div>
     </div>
     <div class="card s12">
@@ -200,7 +206,7 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
   <!-- POSIÇÃO -->
   <section class="view" id="v-posicao">
     <div class="card s12" id="posicao">
-      <div class="ch"><h2>Posição atual por classe</h2><p class="mut" id="posNote" style="margin:0"></p></div>
+      <div class="ch"><h2>Posição atual por classe <button type="button" class="info" data-i="pos" aria-label="O que é isto?">i</button></h2><p class="mut" id="posNote" style="margin:0"></p></div>
       <div class="tw"><table id="pos"><thead><tr><th>Ativo</th><th>Descrição</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">% da carteira</th><th>Vencimento</th><th class="n">Aplicado</th></tr></thead><tbody></tbody></table></div>
     </div>
   </section>
@@ -208,7 +214,7 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
   <!-- ATIVOS -->
   <section class="view" id="v-ativos">
     <div class="card s12" id="ativos">
-      <div class="ch"><div><h2>Tudo o que você já teve</h2><p class="mut">Resultado = lucro nas vendas + proventos + quanto ganharia ou perderia vendendo hoje o que ainda tem. Clique num ativo para ver o histórico.</p></div>
+      <div class="ch"><div><h2>Tudo o que você já teve <button type="button" class="info" data-i="atv" aria-label="O que é isto?">i</button></h2><p class="mut">Resultado = lucro nas vendas + proventos + quanto ganharia ou perderia vendendo hoje o que ainda tem. Clique num ativo para ver o histórico.</p></div>
         <div class="flt"><select id="af" aria-label="Situação"><option value="todos">Todos</option><option value="carteira">Em carteira</option><option value="encerrados">Encerrados</option></select>
         <select id="ao" aria-label="Ordem"><option value="pior">Pior resultado primeiro</option><option value="melhor">Melhor resultado primeiro</option><option value="pct">Pior % primeiro</option><option value="cdi">Pior contra o CDI primeiro</option><option value="inv">Mais investido primeiro</option></select></div></div>
       <div class="ch" style="align-items:center"><div class="chips" id="clsBtns"></div><p class="mut" id="atvN" style="margin:0"></p></div>
@@ -253,12 +259,13 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
 </div>
 </div>
 
+<div id="tip" popover="manual" role="tooltip"></div>
 <dialog id="dlg" aria-labelledby="dT">
   <div class="hd"><div><h2 id="dT"></h2><p class="mut" id="dS" style="margin:4px 0 0"></p></div><button type="button" id="dX" aria-label="Fechar">Fechar</button></div>
   <div class="bd">
     <div id="dK"></div>
     <p class="mut" id="dN" style="margin:0"></p>
-    <h3>E se o mesmo dinheiro tivesse ido para um índice?</h3>
+    <h3>E se o mesmo dinheiro tivesse ido para um índice? <button type="button" class="info" data-i="dB" aria-label="O que é isto?">i</button></h3>
     <p class="mut" style="margin:-8px 0 0">Mesmas compras e mesmas retiradas (vendas e proventos), nas mesmas datas, aplicadas em cada índice até hoje.</p>
     <div class="tw free"><table><thead><tr><th>Destino</th><th class="n">Resultado total</th><th class="n">%</th><th class="n">Comparação</th></tr></thead><tbody id="dB"></tbody></table></div>
     <div id="dAw" hidden>
@@ -324,7 +331,7 @@ function calc(s,e){
 
 const probe=document.body.appendChild(document.createElement('i'));probe.hidden=true;
 const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
-const PAL=()=>[css('--acc'),'#8a6d1f','#7b4fa3','#c2410c','#2f6db5','#6b7280','#db2777'];
+const PAL=()=>[css('--acc'),'#8a6d1f','#7b4fa3','#c2410c','#2f6db5','#db2777'];
 function base(){const ink=css('--ink'),mut=css('--mut'),rule=css('--rule');return{
   textStyle:{fontFamily:'Inter, sans-serif',color:ink},color:PAL(),animationDuration:400,
   grid:{left:4,right:12,top:36,bottom:48,containLabel:true},
@@ -363,7 +370,7 @@ function render(){
     ['CDI com o mesmo dinheiro (TIR)',irrC==null?'—':pct(irrC)+' a.a.',irrC==null?'sem série do CDI':`${pct(cumC)} acumulada · mesmos aportes e resgates · teria ${brl(sims.CDI.val[n])}`,''],
     ['Contra o CDI',pp==null?'—':(irrC>0?Math.round(irr/irrC*100)+'% do CDI':(pp>=0?'+':'−')+Math.abs(pp*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p.'),pp==null?'':`${pp>=0?'+':'−'}${Math.abs(pp*100).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p. ao ano · ${cdiR>=0?'+':'−'}${brl(Math.abs(cdiR))}`,pp==null?'':cls(pp)],
     ['Rentabilidade por cotas (TWR)',pct(twr),cdi==null?'no período, sem pesar o tamanho da carteira':`no período · CDI ${pct(cdi)} · não pesa o tamanho da carteira`,'']];
-  $('#kpis').innerHTML=K.map(([t,v,sub,c])=>`<div class="kpi"><span>${t}</span><b class="${c}">${esc(v)}</b><span>${esc(sub)}</span></div>`).join('');
+  $('#kpis').innerHTML=K.map(([t,v,sub,c])=>`<div class="kpi"><span>${t}${ib(t)}</span><b class="${c}">${esc(v)}</b><span>${esc(sub)}</span></div>`).join('');
   const X=dates.map(mlab),zoom=[{type:'inside'},{type:'slider',height:18,bottom:8,borderColor:css('--rule'),textStyle:{color:css('--mut')}}];
   const lines=[{name:'Carteira',type:'line',data:cota.map(c=>+((c-1)*100).toFixed(2)),showSymbol:false,lineStyle:{width:3},z:5}];
   for(const[k,l]of BM)if(sims[k])lines.push({name:l,type:'line',data:sims[k].nrm.map(v=>v==null?null:+((v-1)*100).toFixed(2)),showSymbol:false,lineStyle:{width:1.6}});
@@ -471,7 +478,7 @@ function openAsset(k){
     else K.push(['Lucro nas vendas',(a.realizado>=0?'+':'−')+brl(Math.abs(a.realizado)),'sem contar proventos',cls(a.realizado)]);
     K.push(['Resultado total',(a.resultado>=0?'+':'−')+brl(Math.abs(a.resultado)),a.pct==null?'':`${pct(a.pct)} sobre o investido, com proventos`,cls(a.resultado)]);
   }
-  $('#dK').innerHTML=K.map(([t,v,s,c])=>`<div class="kpi"><span>${esc(t)}</span><b class="${c}">${esc(v)}</b><span>${esc(s)}</span></div>`).join('');
+  $('#dK').innerHTML=K.map(([t,v,s,c])=>`<div class="kpi"><span>${esc(t)}${ib(t)}</span><b class="${c}">${esc(v)}</b><span>${esc(s)}</span></div>`).join('');
   const notes=[];
   if(cl){notes.push(`Soma de todos os ativos da classe ${cl}, inclusive os já vendidos. “Se vender hoje” considera só os que ainda estão na carteira.`);if(cl==='FII'&&ATV().some(x=>x.classe==='Fundo fechado'))notes.push('FIIs negociados no balcão (fora da bolsa) aparecem em “Fundo fechado”.')}
   if(a&&a.estimado)notes.push('A data e o valor da aplicação foram estimados: a B3 não registrou a entrada.');
@@ -492,6 +499,48 @@ function openAsset(k){
   if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');
   dlg.scrollTop=0;
 }
+// ---- botões de informação ----
+const INFO={
+ 'Patrimônio':'<p>Valor de tudo o que está investido no fim do período: quantidade de cada ativo × preço daquele dia.</p><p>CDBs, LCAs e fundos fechados são estimados pela curva entre a aplicação e o resgate. Dinheiro parado na conta da corretora não entra.</p>',
+ 'Ganho em reais':'<p>Patrimônio menos o dinheiro colocado: aportes menos resgates, desde o início do período.</p><p>Proventos contam como retirada, porque caem na conta da corretora e deixam de estar investidos. Este número não considera quanto tempo o dinheiro ficou aplicado.</p>',
+ 'Rentabilidade (TIR)':'<p><b>Taxa interna de retorno</b>, ou MWR: a taxa anual que, aplicada a cada aporte e resgate nas datas reais, chega exatamente ao patrimônio de hoje.</p><p>Meses com mais dinheiro pesam mais. Responde “quanto o meu dinheiro rendeu ao ano”. A acumulada é essa taxa composta pelo período inteiro.</p>',
+ 'CDI com o mesmo dinheiro (TIR)':'<p>A mesma conta da TIR, mas como se cada aporte e cada resgate tivessem ido para o CDI, nas mesmas datas e valores.</p><p>É a régua: se a sua TIR ficou abaixo desta, deixar o dinheiro no CDI teria rendido mais.</p>',
+ 'Contra o CDI':'<p>A sua TIR dividida pela TIR do CDI com o mesmo dinheiro. 100% é empate; abaixo de 100% a carteira perdeu do CDI.</p><p>Embaixo aparecem a diferença em pontos percentuais ao ano e em reais, hoje.</p>',
+ 'Rentabilidade por cotas (TWR)':'<p><b>Rentabilidade por cotas</b>, como os fundos medem: aportes compram cotas e resgates vendem cotas pelo valor do dia, então a entrada e saída de dinheiro não distorce o percentual.</p><p>Cada mês pesa igual, não importa o tamanho da carteira. Mede a qualidade das escolhas, mas pode enganar quando os meses bons aconteceram com pouco dinheiro.</p>',
+ 'Investido':'<p>Soma de tudo o que você pagou neste ativo: compras, subscrições e aplicações.</p>',
+ 'Recebido':'<p>Soma do que voltou para você com vendas, resgates e vencimentos. Proventos ficam separados.</p>',
+ 'Proventos':'<p>Dividendos, JCP, rendimentos de FII e juros recebidos enquanto você teve o ativo.</p>',
+ 'Valor hoje':'<p>Quantidade que você ainda tem × último preço. Para renda fixa, é o valor pela curva do título.</p>',
+ 'Se vender hoje':'<p>Valor hoje menos o custo do que ainda está na carteira (preço médio × quantidade).</p><p>É o lucro ou prejuízo ainda não realizado. Não conta proventos nem impostos.</p>',
+ 'Lucro nas vendas':'<p>Soma do lucro ou prejuízo de cada venda, calculado pelo preço médio de compra. Não conta proventos.</p>',
+ 'Resultado total':'<p>Lucro nas vendas + proventos + o “se vender hoje” do que ainda tem.</p><p>O percentual é sobre o total investido.</p>',
+ rent:'<p>Cada linha parte de 0% no início do período escolhido.</p><p>A carteira é medida por cotas (TWR), então aportes não aparecem como rendimento. Os índices mostram quanto cada um rendeu no mesmo intervalo.</p><p>Clique na legenda para esconder uma linha; use a roda do mouse ou a barra de baixo para dar zoom.</p>',
+ aloc:'<p>Quanto está em cada classe de ativo, pela posição mais recente do arquivo. Passe o mouse numa fatia para ver o valor e o percentual.</p>',
+ pat:'<p><b>Linha cheia:</b> patrimônio no fim de cada mês.</p><p><b>Tracejada:</b> dinheiro colocado líquido (aportes − resgates − proventos), acumulado desde o início do período.</p><p>A distância entre as duas é o ganho em reais. Quando a tracejada desce, você tirou dinheiro.</p>',
+ mes:'<p>Rendimento da cota em cada mês: verde ganhou, vermelho perdeu. A linha é o CDI do mesmo mês.</p><p>Barra acima da linha = mês melhor que o CDI.</p>',
+ dd:'<p>O quanto a carteira estava abaixo do melhor momento que já teve (<i>drawdown</i>). Em 0%, ela estava batendo recorde.</p><p>A profundidade de um vale é o tamanho do tombo; a largura, quanto tempo levou para voltar ao topo.</p><p>Usa a cota, então resgates não contam como queda. Pontos mensais: quedas que se recuperaram dentro do mesmo mês não aparecem.</p>',
+ sim:'<p>No início do período, o patrimônio vai inteiro para o índice. Depois, cada aporte e cada resgate é feito no índice, nas mesmas datas e valores.</p><p>Cada linha mostra quanto você teria em reais em cada caso.</p>',
+ simT:'<p><b>Teria hoje:</b> valor final da simulação.</p><p><b>Diferença:</b> o seu patrimônio menos o do índice. “Você ganhou” quer dizer que a carteira foi melhor.</p><p><b>TIR a.a.</b> e <b>TIR acum.:</b> taxa em reais, considerando os fluxos. <b>TWR:</b> quanto o índice rendeu no período, sem fluxos.</p>',
+ pos:'<p>O que você tem hoje, agrupado por classe, pela posição da B3 mais recente do arquivo.</p><p><b>Aplicado:</b> quanto foi investido no título e o ganho percentual até agora. Clique num ativo ou numa classe para ver o detalhe.</p>',
+ atv:'<p>Todos os ativos que você já teve, inclusive os vendidos.</p><p><b>Contra o CDI:</b> quanto o ativo ganhou ou perdeu comparado a fazer as mesmas compras e retiradas no CDI.</p>',
+ dB:'<p>Cada compra vira um aporte no índice e cada venda ou provento vira um resgate, nas mesmas datas.</p><p><b>Comparação:</b> diferença entre o que o ativo rendeu e o que o índice teria rendido.</p>'};
+function ib(k){return INFO[k]?`<button type="button" class="info" data-i="${esc(k)}" aria-label="O que é isto?">i</button>`:''}
+{const tip=$('#tip');let cur=null,pinned=false,tm=0;
+ const place=b=>{const r=b.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+   const x=Math.max(12,Math.min(r.left-8,innerWidth-w-12)),y=r.bottom+8+h>innerHeight-12?r.top-8-h:r.bottom+8;tip.style.left=x+'px';tip.style.top=Math.max(12,y)+'px'};
+ const show=b=>{clearTimeout(tm);if(cur&&cur!==b)cur.setAttribute('aria-expanded','false');cur=b;tip.innerHTML=INFO[b.dataset.i]||'';
+   if(tip.matches(':popover-open'))tip.hidePopover();
+   const host=b.closest('dialog')||document.body;if(tip.parentNode!==host)host.appendChild(tip);/* fora da gaveta aberta tudo fica inerte */
+   tip.showPopover();place(b);b.setAttribute('aria-expanded','true')};
+ const hide=()=>{clearTimeout(tm);if(tip.matches(':popover-open'))tip.hidePopover();if(cur)cur.setAttribute('aria-expanded','false');cur=null;pinned=false};
+ const later=()=>{if(!pinned){clearTimeout(tm);tm=setTimeout(hide,150)}};
+ document.addEventListener('mouseover',e=>{const b=e.target.closest('.info');if(b&&!pinned)show(b);else if(e.target.closest('#tip'))clearTimeout(tm)});
+ document.addEventListener('mouseout',e=>{if(e.target.closest('.info,#tip'))later()});
+ document.addEventListener('focusin',e=>{const b=e.target.closest('.info');if(b&&!pinned)show(b)});
+ document.addEventListener('focusout',e=>{if(e.target.closest('.info'))later()});
+ document.addEventListener('click',e=>{const b=e.target.closest('.info');if(b){e.stopPropagation();if(pinned&&cur===b)return hide();show(b);pinned=true;return}if(!e.target.closest('#tip'))hide()},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur){e.preventDefault();e.stopPropagation();const b=cur;hide();b.focus()}},true);
+ addEventListener('scroll',()=>{if(cur)place(cur)},true);addEventListener('resize',()=>cur&&place(cur))}
 function opts(sel,label,vals){sel.innerHTML=`<option value="">${label}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}
 function load(data,label){
   try{S=prep(data)}catch(err){$('#src').textContent='Não consegui ler o arquivo: '+err.message;return}
