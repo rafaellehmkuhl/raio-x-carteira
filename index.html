@@ -4,217 +4,271 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raio-X da Carteira</title>
-<meta name="claude:search" content="Painel pessoal de investimentos que lê um arquivo JSON da própria carteira e mostra patrimônio, aportes, rentabilidade ajustada por aportes e resgates (método de cotas) e comparação com CDI, Selic, IFIX, Ibovespa, dólar e S&P 500. Inclui simulação de quanto o mesmo dinheiro teria virado em cada índice, retornos mensais, quedas máximas e a lista de operações. Parece um boletim financeiro com gráficos interativos.">
+<meta name="claude:search" content="Painel pessoal de investimentos que lê um arquivo JSON da própria carteira e mostra patrimônio, aportes, rentabilidade ajustada por aportes e resgates (método de cotas) e comparação com CDI, Selic, IFIX, Ibovespa, dólar e S&P 500. Inclui simulação de quanto o mesmo dinheiro teria virado em cada índice, retornos mensais, quedas máximas e a lista de operações. Dashboard com barra lateral, cards e gráficos interativos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: boletim de banco central, sóbrio e preciso
-   IDEA: um extrato que se comporta como um fundo: a carteira vira cota
-   PICTURE: curva da cota contra os índices, grande, no topo
-   COLOUR+TYPE: branco, tinta #14161a, petróleo #0b5d63; Libre Caslon + Inter
-   LAYOUT: título com a conclusão, números-chave, gráfico principal, depois análises */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ebec);--mut:light-dark(#5b636b,#93a0a4);--rule:light-dark(#dfe3e6,#24323a);--acc:light-dark(#0b5d63,#4fb3b9);--pos:light-dark(#11734b,#4cc08a);--neg:light-dark(#b3261e,#f0857c);--soft:light-dark(#f3f6f6,#132024)}
+/* Dashboard desktop-first: barra lateral com as telas, barra superior com o período, grade de 12 colunas com cards. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f6,#0a1012);--panel:light-dark(#ffffff,#111a1d);--ink:light-dark(#14181c,#e4eaeb);--mut:light-dark(#5f6870,#8d9a9f);
+  --rule:light-dark(#e2e6e9,#1f2c31);--acc:light-dark(#0b5d63,#4fb3b9);--accs:light-dark(#e3f0f0,#10292b);
+  --pos:light-dark(#11734b,#4cc08a);--neg:light-dark(#b3261e,#f0857c);--soft:light-dark(#f6f8f8,#0e1619);--side:light-dark(#0f1b1e,#070c0e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
-h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:6px}
-.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1340px;margin:0 auto}
-.fig{position:relative;min-height:340px}.fig>div{position:absolute;inset:0}
-.mut{color:var(--mut);font-size:14px}.scroll{overflow-x:auto}
-button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
-button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.lnk{all:unset;cursor:pointer;font-weight:600;color:var(--acc);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc) 35%,transparent);text-underline-offset:3px}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;font-feature-settings:"tnum","cv11"}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.25}
+.mut{color:var(--mut);font-size:13px}
+button,select,input{font:inherit;font-size:13.5px;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:7px;min-height:34px;padding:0 10px}
+button{cursor:pointer}button:hover{border-color:var(--mut)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lnk{all:unset;cursor:pointer;font-weight:600;color:var(--acc)}
+.lnk:hover{text-decoration:underline;text-underline-offset:3px}
 .lnk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.up{color:var(--pos)}.dn{color:var(--neg)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* casca */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:20px;padding:20px 14px;background:var(--side);color:#cfdadc}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:700;font-size:15px;color:#fff}
+.brand i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#4fb3b9,#0b5d63);display:inline-block}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#a9b7ba;text-decoration:none;font-weight:500}
+.nav a:hover{background:#ffffff0d;color:#fff}
+.nav a[aria-current=page]{background:#4fb3b926;color:#fff}
+.nav a svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a[hidden]{display:none}
+.src{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #ffffff14;border-radius:10px}
+.src .t{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7f8e92;font-weight:600}
+.src p{margin:0;font-size:12px;line-height:1.45;color:#a9b7ba}
+.src label,.src button{display:flex;align-items:center;justify-content:center;min-height:34px;border-radius:7px;font-weight:600;font-size:13px;cursor:pointer}
+.src label{background:#4fb3b9;color:#062124}
+.src label:hover{background:#6cc6cb}
+.src button{background:transparent;color:#cfdadc;border:1px solid #ffffff24}
+.src button[hidden]{display:none}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+
+.main{display:flex;flex-direction:column;min-width:0}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:12px 28px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.bar h1{font-size:18px;margin-right:auto}
+.period{display:flex;align-items:center;gap:8px}
+.seg{display:flex;padding:3px;gap:2px;background:var(--panel);border:1px solid var(--rule);border-radius:8px}
+.seg button{border:0;min-height:28px;padding:0 10px;border-radius:6px;background:transparent;color:var(--mut);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.period label{display:flex;align-items:center;gap:6px}
+.period input{min-height:34px}
+body:not([data-v=geral]):not([data-v=comparar]) .period{display:none}
+
+.content{padding:22px 28px 40px}
+.view{display:none;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start}
+body[data-v=geral] #v-geral,body[data-v=comparar] #v-comparar,body[data-v=posicao] #v-posicao,body[data-v=ativos] #v-ativos,body[data-v=ops] #v-ops,body[data-v=dados] #v-dados{display:grid}
+.s12{grid-column:span 12}.s8{grid-column:span 8}.s7{grid-column:span 7}.s6{grid-column:span 6}.s5{grid-column:span 5}.s4{grid-column:span 4}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
+.card[hidden]{display:none}
+.ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.ch h2{font-size:14.5px}
+.ch p{margin:2px 0 0}
+.fig{position:relative;height:300px}.fig>div{position:absolute;inset:0}
+
+.insight{display:flex;gap:14px;align-items:center;background:var(--accs);border-color:color-mix(in srgb,var(--acc) 25%,transparent)}
+.insight b{flex:none;width:8px;align-self:stretch;border-radius:4px;background:var(--acc)}
+#headline{margin:0;font-size:17px;font-weight:500;line-height:1.4;text-wrap:balance}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.kpi{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi span{font-size:12px;color:var(--mut)}
+.kpi span:first-child{font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+.kpi b{font-size:22px;font-weight:650;line-height:1.15;white-space:nowrap;letter-spacing:-.01em}
+
+/* tabelas */
+.tw{overflow:auto;max-height:calc(100vh - 240px);border:1px solid var(--rule);border-radius:10px}
+.tw.free{max-height:none}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--rule);text-align:left}
+thead th{position:sticky;top:0;z-index:1;background:var(--soft);font-weight:600;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+tbody tr:hover td{background:color-mix(in srgb,var(--acc) 5%,transparent)}
+tbody tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flt input{flex:0 1 280px}
+#pos .grp td{background:var(--soft);font-weight:600}
+#pos td.n.pct{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .lnk{padding:4px 10px;border:1px solid var(--rule);border-radius:99px;font-weight:500;font-size:12.5px}
+.chips .lnk:hover{border-color:var(--acc);text-decoration:none}
+
+.vers{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.vers[hidden]{display:none}
+.vers select{flex:1 1 360px}
+.vers button.warn{border-color:var(--neg);color:var(--neg)}
+details summary{cursor:pointer;font-weight:600}
+details p{max-width:80ch}
+pre{background:var(--soft);padding:14px;border-radius:8px;font-size:12.5px;overflow:auto}
+
+/* gaveta de detalhe */
+#dlg{margin:0 0 0 auto;border:0;border-left:1px solid var(--rule);padding:0;width:min(920px,92vw);height:100vh;max-height:100vh;background:var(--bg);color:var(--ink);box-shadow:-20px 0 60px rgba(0,0,0,.25);overflow:auto;overscroll-behavior:contain}
+#dlg::backdrop{background:rgba(6,10,12,.45)}
+html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
+#dlg .hd{position:sticky;top:0;background:var(--panel);display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--rule);z-index:2}
+#dlg .hd h2{font-size:20px}
+#dlg .bd{padding:18px 24px 32px;display:flex;flex-direction:column;gap:14px}
+#dlg h3{font-size:14px;margin-top:8px}
+#dK{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#dN:empty{display:none}
+
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.s8,.s7,.s5,.s4{grid-column:span 12}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.nav{flex-direction:row;flex-wrap:wrap}.s6{grid-column:span 12}.bar{flex-wrap:wrap;padding:12px 16px}.content{padding:16px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#dK{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
-<body>
+<body data-v="geral">
+<div class="app" id="drop">
+<aside class="side">
+  <div class="brand"><i></i>Raio-X da Carteira</div>
+  <nav class="nav" aria-label="Telas">
+    <a href="#/geral"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Visão geral</a>
+    <a href="#/comparar"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Contra os índices</a>
+    <a href="#/posicao"><svg viewBox="0 0 24 24"><path d="M12 3v9l7 4"/><circle cx="12" cy="12" r="9"/></svg>Posição atual</a>
+    <a href="#/ativos"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Resultado por ativo</a>
+    <a href="#/ops"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Operações</a>
+    <a href="#/dados"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Dados e versões</a>
+  </nav>
+  <div class="src">
+    <span class="t">Fonte dos dados</span>
+    <p id="src">Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.</p>
+    <label for="file">Abrir carteira.json</label><input type="file" id="file" accept=".json,application/json">
+    <button id="reload" type="button" hidden>Recarregar arquivo</button>
+  </div>
+</aside>
 
-<style>
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;border-bottom:1px solid var(--rule);padding-bottom:20px}
-.top h1{font-size:clamp(30px,4.2vw,50px)}
-.load{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.load label{display:inline-flex;align-items:center;background:var(--acc);color:#fff;border-radius:8px;padding:0 16px;min-height:44px;cursor:pointer;font-weight:600}
-.load input{position:absolute;opacity:0;width:1px;height:1px}
-#src{margin-top:10px}
-.vers{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.vers[hidden]{display:none}
-.vers select{max-width:100%}
-.vers button.warn{border-color:var(--neg);color:var(--neg)}
-@media(max-width:700px){.top{grid-template-columns:1fr}.load{justify-content:flex-start}}
-</style>
-<header class="band" id="drop">
-  <div class="top">
-    <div>
-      <p class="mut" style="margin:0 0 8px">Raio-X da carteira</p>
-      <h1 id="headline">Carregando…</h1>
-      <p id="src" class="mut">Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.</p>
+<div class="main">
+  <header class="bar">
+    <h1 id="vt">Visão geral</h1>
+    <div class="period">
+      <div class="seg" id="seg" role="group" aria-label="Período">
+        <button type="button" data-m="12">12M</button><button type="button" data-m="24">2A</button><button type="button" data-m="60">5A</button><button type="button" data-m="0" aria-pressed="true">Tudo</button>
+      </div>
+      <label class="mut">de <input type="month" id="from"></label>
+      <label class="mut">até <input type="month" id="to"></label>
+    </div>
+  </header>
+
+  <div class="content">
+  <!-- VISÃO GERAL -->
+  <section class="view" id="v-geral">
+    <div class="card insight s12"><b></b><p id="headline">Carregando…</p></div>
+    <div class="kpis s12" id="kpis"></div>
+    <div class="card s8">
+      <div class="ch"><div><h2>Rentabilidade por cotas (TWR) contra os índices</h2><p class="mut">Clique na legenda para esconder um índice; arraste a barra para dar zoom.</p></div></div>
+      <div class="fig" style="height:380px"><div id="chRent"></div></div>
+    </div>
+    <div class="card s4">
+      <div class="ch"><div><h2>Onde o dinheiro está</h2><p class="mut" id="alocNote">Posição mais recente por classe.</p></div></div>
+      <div class="fig" style="height:380px"><div id="chAloc"></div></div>
+    </div>
+    <div class="card s6">
+      <div class="ch"><div><h2>Patrimônio e dinheiro colocado</h2><p class="mut">A distância entre as linhas é o ganho acumulado em reais.</p></div></div>
+      <div class="fig"><div id="chPat"></div></div>
+    </div>
+    <div class="card s6">
+      <div class="ch"><div><h2>Retorno de cada mês</h2><p class="mut">Barras da carteira; a linha é o CDI do mês.</p></div></div>
+      <div class="fig"><div id="chMes"></div></div>
+    </div>
+    <div class="card s12">
+      <div class="ch"><div><h2>Quedas a partir do topo</h2><p class="mut">Quanto a cota estava abaixo do maior valor anterior.</p></div></div>
+      <div class="fig" style="height:200px"><div id="chDD"></div></div>
+    </div>
+  </section>
+
+  <!-- CONTRA OS ÍNDICES -->
+  <section class="view" id="v-comparar">
+    <div class="card s12">
+      <div class="ch"><div><h2>E se o mesmo dinheiro tivesse ido para outro lugar?</h2><p class="mut">Os mesmos aportes e resgates, nas mesmas datas, aplicados em cada índice. Parte do patrimônio no início do período.</p></div></div>
+      <div class="fig" style="height:420px"><div id="chSim"></div></div>
+    </div>
+    <div class="card s12">
+      <div class="ch"><h2>Valor final em cada destino</h2></div>
+      <div class="tw free"><table><thead><tr><th>Destino</th><th class="n">Teria hoje</th><th class="n">Diferença</th><th class="n">TIR a.a.</th><th class="n">TIR acum.</th><th class="n">TWR</th></tr></thead><tbody id="simT"></tbody></table></div>
+    </div>
+    <div class="card s12">
+      <details><summary>O que é TIR, MWR e TWR?</summary>
+        <p class="mut"><b>TIR</b> (taxa interna de retorno), também chamada de <b>MWR</b> (<i>money-weighted return</i>, rentabilidade ponderada pelo dinheiro): a taxa anual que explica o seu resultado em reais. Meses com muito dinheiro aplicado pesam mais que meses com pouco. É a que responde “quanto o meu dinheiro rendeu”. A <b>TIR acumulada</b> é essa taxa anual composta pelo período inteiro, para comparar com o TWR acumulado.</p>
+        <p class="mut"><b>TWR</b> (<i>time-weighted return</i>, rentabilidade ponderada pelo tempo ou por cotas): como os fundos medem. Cada mês pesa igual, não importa o tamanho da carteira. Responde “quão boas foram as escolhas”, mas pode enganar quando os meses bons aconteceram com pouco dinheiro.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- POSIÇÃO -->
+  <section class="view" id="v-posicao">
+    <div class="card s12" id="posicao">
+      <div class="ch"><h2>Posição atual por classe</h2><p class="mut" id="posNote" style="margin:0"></p></div>
+      <div class="tw"><table id="pos"><thead><tr><th>Ativo</th><th>Descrição</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">% da carteira</th><th>Vencimento</th><th class="n">Aplicado</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ATIVOS -->
+  <section class="view" id="v-ativos">
+    <div class="card s12" id="ativos">
+      <div class="ch"><div><h2>Tudo o que você já teve</h2><p class="mut">Resultado = lucro nas vendas + proventos + quanto ganharia ou perderia vendendo hoje o que ainda tem. Clique num ativo para ver o histórico.</p></div>
+        <div class="flt"><select id="af" aria-label="Situação"><option value="todos">Todos</option><option value="carteira">Em carteira</option><option value="encerrados">Encerrados</option></select>
+        <select id="ao" aria-label="Ordem"><option value="pior">Pior resultado primeiro</option><option value="melhor">Melhor resultado primeiro</option><option value="pct">Pior % primeiro</option><option value="cdi">Pior contra o CDI primeiro</option><option value="inv">Mais investido primeiro</option></select></div></div>
+      <div class="ch" style="align-items:center"><div class="chips" id="clsBtns"></div><p class="mut" id="atvN" style="margin:0"></p></div>
+      <div class="tw"><table><thead><tr><th>Ativo</th><th>Classe</th><th>Situação</th><th class="n">Investido</th><th class="n">Recebido + proventos</th><th class="n">Valor hoje</th><th class="n">Resultado</th><th class="n">%</th><th class="n">Contra o CDI</th></tr></thead><tbody id="atvT"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- OPERAÇÕES -->
+  <section class="view" id="v-ops">
+    <div class="card s12">
+      <div class="ch"><div class="flt"><input id="q" type="search" placeholder="Buscar ativo ou corretora" aria-label="Buscar"><select id="ft" aria-label="Tipo"></select><select id="fc" aria-label="Classe"></select></div><p class="mut" id="opsN" style="margin:0"></p></div>
+      <div class="tw"><table><thead><tr><th>Data</th><th>Tipo</th><th>Ativo</th><th>Classe</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="ops"></tbody></table></div>
+      <p style="text-align:center;margin:14px 0 0"><button id="more" type="button" hidden>Mostrar mais 100</button></p>
+    </div>
+  </section>
+
+  <!-- DADOS -->
+  <section class="view" id="v-dados">
+    <div class="card s12">
+      <div class="ch"><div><h2>Versões guardadas neste navegador</h2><p class="mut">Cada carteira.json aberto fica salvo só aqui (IndexedDB). Nada vai para servidor. Também dá para arrastar o arquivo para qualquer lugar da página.</p></div><button id="demo" type="button">Usar exemplo</button></div>
       <div id="vers" class="vers" hidden>
-        <label class="mut" for="verSel">Versão salva neste navegador</label>
-        <select id="verSel"></select>
+        <select id="verSel" aria-label="Versão salva"></select>
         <button type="button" id="verDel">Apagar esta versão</button>
         <button type="button" id="verAll">Apagar todas</button>
       </div>
     </div>
-    <div class="load">
-      <label for="file">Abrir carteira.json</label><input type="file" id="file" accept=".json,application/json">
-      <button id="goPos" type="button">Posição atual</button>
-      <button id="reload" type="button" hidden>Recarregar arquivo</button>
-      <button id="demo" type="button">Usar exemplo</button>
-    </div>
-  </div>
-</header>
-
-<style>
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-8px}
-.ctl .seg{display:flex;flex-wrap:wrap;gap:6px}
-.ctl .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:20px}
-.kpi{background:var(--bg);padding:14px 16px}
-.kpi b{display:block;font:600 clamp(20px,2.2vw,28px)/1.15 Inter,sans-serif;white-space:nowrap}
-.kpi span{font-size:13px;color:var(--mut)}
-.up{color:var(--pos)}.dn{color:var(--neg)}
-@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
-<section class="band" style="padding-top:0">
-  <div class="ctl">
-    <div class="seg" id="seg">
-      <button type="button" data-m="12">12 meses</button><button type="button" data-m="24">2 anos</button><button type="button" data-m="60">5 anos</button><button type="button" data-m="0" aria-pressed="true">Tudo</button>
-    </div>
-    <label class="mut">de <input type="month" id="from"></label>
-    <label class="mut">até <input type="month" id="to"></label>
-  </div>
-  <div class="kpis" id="kpis"></div>
-  <details style="margin-top:12px"><summary class="mut" style="cursor:pointer">O que é TIR, MWR e TWR?</summary>
-    <p class="mut" style="max-width:70ch"><b>TIR</b> (taxa interna de retorno), também chamada de <b>MWR</b> (<i>money-weighted return</i>, rentabilidade ponderada pelo dinheiro): a taxa anual que explica o seu resultado em reais. Meses com muito dinheiro aplicado pesam mais que meses com pouco. É a que responde “quanto o meu dinheiro rendeu”. A <b>TIR acumulada</b> é essa taxa anual composta pelo período inteiro, para comparar com o TWR acumulado.</p>
-    <p class="mut" style="max-width:70ch"><b>TWR</b> (<i>time-weighted return</i>, rentabilidade ponderada pelo tempo ou por cotas): como os fundos medem. Cada mês pesa igual, não importa o tamanho da carteira. Responde “quão boas foram as escolhas”, mas pode enganar quando os meses bons aconteceram com pouco dinheiro.</p>
-  </details>
-</section>
-
-<style>
-#pos .grp td{background:var(--soft);font-weight:600}
-#pos td.n.pct{color:var(--mut)}
-.posTop{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between}
-</style>
-<section class="band" id="posicao">
-  <div class="posTop"><h2>Posição atual</h2><p class="mut" id="posNote" style="margin:0"></p></div>
-  <div class="scroll"><table class="stack" id="pos"><thead><tr><th>Ativo</th><th>Descrição</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">% da carteira</th><th>Vencimento</th><th class="n">Aplicado</th></tr></thead><tbody></tbody></table></div>
-</section>
-
-<section class="band">
-  <h2>Rentabilidade por cotas (TWR) contra os índices</h2>
-  <p class="mut">A carteira é tratada como um fundo de cotas: aportes compram cotas e resgates vendem cotas pelo valor do dia, então entrar e sair dinheiro não distorce o percentual. Clique na legenda para esconder ou mostrar um índice; arraste a barra de baixo para dar zoom.</p>
-  <div class="fig" style="min-height:420px"><div id="chRent"></div></div>
-</section>
-
-<style>
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
-@media(max-width:900px){.two{grid-template-columns:1fr}}
-table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left}
-th{font-weight:600;font-size:13px;color:var(--mut)}
-td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-</style>
-<section class="band">
-  <h2>E se o mesmo dinheiro tivesse ido para outro lugar?</h2>
-  <p class="mut">Cada linha repete exatamente os seus aportes e resgates, nas mesmas datas e valores, só que aplicados no índice. O ponto de partida é o patrimônio no início do período escolhido.</p>
-  <div class="two">
-    <div class="fig" style="min-height:380px"><div id="chSim"></div></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Destino</th><th class="n">Teria hoje</th><th class="n">Diferença</th><th class="n">TIR (a.a.)</th><th class="n">TIR acumulada</th><th class="n">TWR no período</th></tr></thead><tbody id="simT"></tbody></table></div>
-  </div>
-</section>
-
-<section class="band two">
-  <div>
-    <h2>Patrimônio e dinheiro colocado</h2>
-    <p class="mut">A distância entre as duas linhas é o seu ganho acumulado em reais.</p>
-    <div class="fig"><div id="chPat"></div></div>
-  </div>
-  <div>
-    <h2>Retorno de cada mês</h2>
-    <p class="mut">Barras da carteira; a linha é o CDI do mês.</p>
-    <div class="fig"><div id="chMes"></div></div>
-  </div>
-</section>
-
-<section class="band two">
-  <div>
-    <h2>Quedas a partir do topo</h2>
-    <p class="mut">Quanto a cota estava abaixo do maior valor anterior.</p>
-    <div class="fig" style="min-height:280px"><div id="chDD"></div></div>
-  </div>
-  <div>
-    <h2>Onde o dinheiro está</h2>
-    <p class="mut" id="alocNote">Posição mais recente por classe.</p>
-    <div class="fig" style="min-height:280px"><div id="chAloc"></div></div>
-  </div>
-</section>
-
-<section class="band" id="ativos">
-  <h2>Resultado por ativo</h2>
-  <p style="margin:0 0 6px">Ver uma classe inteira: <span id="clsBtns"></span></p>
-  <p class="mut">Tudo o que você já teve. O resultado soma lucro nas vendas, proventos recebidos e, para o que ainda está na carteira, quanto ganharia ou perderia vendendo hoje. Clique num ativo para ver o histórico dele.</p>
-  <div class="flt"><select id="af"><option value="todos">Todos</option><option value="carteira">Em carteira</option><option value="encerrados">Encerrados</option></select>
-  <select id="ao"><option value="pior">Pior resultado primeiro</option><option value="melhor">Melhor resultado primeiro</option><option value="pct">Pior % primeiro</option><option value="cdi">Pior contra o CDI primeiro</option><option value="inv">Mais investido primeiro</option></select></div>
-  <p class="mut" id="atvN"></p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Ativo</th><th>Classe</th><th>Situação</th><th class="n">Investido</th><th class="n">Recebido + proventos</th><th class="n">Valor hoje</th><th class="n">Resultado</th><th class="n">%</th><th class="n">Contra o CDI</th></tr></thead><tbody id="atvT"></tbody></table></div>
-</section>
-
-<style>
-#dlg{border:0;border-radius:14px;padding:0;width:min(1000px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
-#dlg::backdrop{background:rgba(10,14,16,.55)}
-#dlg{overflow:auto;overscroll-behavior:contain}
-#dlg .scroll{overscroll-behavior-x:contain}
-html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
-#dlg .hd{position:sticky;top:0;background:var(--bg);display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:20px 22px 12px;border-bottom:1px solid var(--rule);z-index:1}
-#dlg .bd{padding:16px 22px 24px}
-#dK{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
-@media(max-width:700px){#dK{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
-<dialog id="dlg" aria-labelledby="dT">
-  <div class="hd"><div><h2 id="dT" style="margin:0"></h2><p class="mut" id="dS" style="margin:4px 0 0"></p></div><button type="button" id="dX" aria-label="Fechar">Fechar</button></div>
-  <div class="bd">
-    <div id="dK"></div>
-    <p class="mut" id="dN"></p>
-    <h3 style="margin:18px 0 6px;font-size:17px">E se o mesmo dinheiro tivesse ido para um índice?</h3>
-    <p class="mut" style="margin:0 0 8px">Mesmas compras e mesmas retiradas (vendas e proventos), nas mesmas datas, aplicadas em cada índice até hoje.</p>
-    <div class="scroll"><table class="stack"><thead><tr><th>Destino</th><th class="n">Resultado total</th><th class="n">%</th><th class="n">Comparação</th></tr></thead><tbody id="dB"></tbody></table></div>
-    <div id="dAw" hidden>
-      <h3 style="margin:18px 0 6px;font-size:17px">Ativos da classe</h3>
-      <div class="scroll"><table class="stack"><thead><tr><th>Ativo</th><th>Situação</th><th class="n">Investido</th><th class="n">Resultado</th><th class="n">%</th><th class="n">Contra o CDI</th></tr></thead><tbody id="dA"></tbody></table></div>
-    </div>
-    <h3 style="margin:18px 0 6px;font-size:17px">Movimentações <span class="mut" id="dC"></span></h3>
-    <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Tipo</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Preço médio</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="dO"></tbody></table></div>
-  </div>
-</dialog>
-
-<style>
-.flt{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.flt input{flex:1 1 220px}
-</style>
-<section class="band">
-  <h2>Operações</h2>
-  <div class="flt"><input id="q" type="search" placeholder="Buscar ativo ou corretora"><select id="ft"></select><select id="fc"></select></div>
-  <p class="mut" id="opsN"></p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Tipo</th><th>Ativo</th><th>Classe</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="ops"></tbody></table></div>
-  <p style="text-align:center;margin-top:16px"><button id="more" type="button" hidden>Mostrar mais 100</button></p>
-</section>
-
-<section class="band">
-  <details>
-    <summary style="cursor:pointer;font-weight:600">Formato do arquivo carteira.json</summary>
-    <p class="mut">Datas em AAAA-MM-DD. Valores em reais. Fluxos positivos são aportes, negativos são resgates. Índices são séries de nível (qualquer base): CDI e Selic como índice acumulado, dólar como cotação, S&amp;P 500 já convertido para reais.</p>
-<pre style="background:var(--soft);padding:14px;border-radius:8px;font-size:13px"><code>{
+    <div class="card s12">
+      <details>
+        <summary>Formato do arquivo carteira.json</summary>
+        <p class="mut">Datas em AAAA-MM-DD. Valores em reais. Fluxos positivos são aportes, negativos são resgates. Índices são séries de nível (qualquer base): CDI e Selic como índice acumulado, dólar como cotação, S&amp;P 500 já convertido para reais.</p>
+<pre><code>{
   "patrimonio": [{"data":"2024-01-31","valor":85000}, …],
   "fluxos":     [{"data":"2024-02-05","valor":1500}, {"data":"2024-06-10","valor":-15000}, …],
   "benchmarks": {"CDI":[{"data":"2024-01-31","valor":1000.0}, …], "SELIC":[…], "IPCA":[…], "IFIX":[…], "IBOV":[…], "USD":[…], "SP500":[…]},
   "operacoes":  [{"data":"2024-02-05","tipo":"Compra","ativo":"ABCD11","classe":"FII","corretora":"Corretora A","quantidade":10,"preco":99.8,"valor":998}, …],
   "alocacao":   [{"classe":"Tesouro Direto","valor":41000}, …]
 }</code></pre>
-  </details>
-</section>
+      </details>
+    </div>
+  </section>
+  </div>
+</div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dT">
+  <div class="hd"><div><h2 id="dT"></h2><p class="mut" id="dS" style="margin:4px 0 0"></p></div><button type="button" id="dX" aria-label="Fechar">Fechar</button></div>
+  <div class="bd">
+    <div id="dK"></div>
+    <p class="mut" id="dN" style="margin:0"></p>
+    <h3>E se o mesmo dinheiro tivesse ido para um índice?</h3>
+    <p class="mut" style="margin:-8px 0 0">Mesmas compras e mesmas retiradas (vendas e proventos), nas mesmas datas, aplicadas em cada índice até hoje.</p>
+    <div class="tw free"><table><thead><tr><th>Destino</th><th class="n">Resultado total</th><th class="n">%</th><th class="n">Comparação</th></tr></thead><tbody id="dB"></tbody></table></div>
+    <div id="dAw" hidden>
+      <h3 style="margin-bottom:10px">Ativos da classe</h3>
+      <div class="tw free"><table><thead><tr><th>Ativo</th><th>Situação</th><th class="n">Investido</th><th class="n">Resultado</th><th class="n">%</th><th class="n">Contra o CDI</th></tr></thead><tbody id="dA"></tbody></table></div>
+    </div>
+    <h3>Movimentações <span class="mut" id="dC"></span></h3>
+    <div class="tw free"><table><thead><tr><th>Data</th><th>Tipo</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Preço médio</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="dO"></tbody></table></div>
+  </div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
 <script>
@@ -268,14 +322,15 @@ function calc(s,e){
   return{dates,pat,inv,cota,sims};
 }
 
-const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const PAL=()=>[css('--acc'),'#8a6d1f','#7b4fa3','#c2410c','#2f6db5','#6b7280','#0f766e'];
+const probe=document.body.appendChild(document.createElement('i'));probe.hidden=true;
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const PAL=()=>[css('--acc'),'#8a6d1f','#7b4fa3','#c2410c','#2f6db5','#6b7280','#db2777'];
 function base(){const ink=css('--ink'),mut=css('--mut'),rule=css('--rule');return{
   textStyle:{fontFamily:'Inter, sans-serif',color:ink},color:PAL(),animationDuration:400,
-  grid:{left:8,right:16,top:40,bottom:56,containLabel:true},
+  grid:{left:4,right:12,top:36,bottom:48,containLabel:true},
   tooltip:{trigger:'axis',backgroundColor:css('--bg'),borderColor:rule,textStyle:{color:ink},valueFormatter:null},
-  legend:{top:0,left:0,textStyle:{color:mut},itemWidth:16,itemHeight:3,icon:'rect'},
-  xAxis:{type:'category',boundaryGap:false,axisLine:{lineStyle:{color:rule}},axisLabel:{color:mut,hideOverlap:true},axisTick:{show:false}},
+  legend:{type:'scroll',top:0,left:0,textStyle:{color:mut,fontSize:12},itemWidth:14,itemHeight:3,icon:'rect',pageTextStyle:{color:mut}},
+  xAxis:{type:'category',boundaryGap:false,axisLine:{lineStyle:{color:rule}},axisLabel:{color:mut,hideOverlap:true,fontSize:11},axisTick:{show:false}},
   yAxis:{type:'value',splitLine:{lineStyle:{color:rule}},axisLabel:{color:mut}}}}
 function put(id,opt){const el=document.getElementById(id);let c=charts[id];if(!c){c=echarts.init(el,null,{renderer:'canvas'});charts[id]=c;new ResizeObserver(()=>c.resize()).observe(el)}c.setOption(opt,true)}
 const mlab=d=>{const[y,m]=d.split('-');return`${m}/${y.slice(2)}`};
@@ -326,9 +381,16 @@ function render(){
   put('chDD',{...base(),legend:{show:false},grid:{...base().grid,top:12,bottom:16},xAxis:{...base().xAxis,data:X},yAxis:{...base().yAxis,max:0,axisLabel:{color:css('--mut'),formatter:v=>v+'%'}},tooltip:{...base().tooltip,valueFormatter:v=>pct(v/100)},series:[{name:'Queda',type:'line',data:dd,showSymbol:false,areaStyle:{opacity:.25},itemStyle:{color:css('--neg')},lineStyle:{width:1.4}}]});
   const al=(D.alocacao||[]).filter(a=>+a.valor>0);
   $('#alocNote').textContent=al.length?'Posição mais recente por classe.':'O arquivo não trouxe "alocacao".';
-  put('chAloc',{...base(),tooltip:{trigger:'item',backgroundColor:css('--bg'),borderColor:css('--rule'),textStyle:{color:css('--ink')},formatter:p=>`${esc(p.name)}<br>${brl(p.value)} · ${p.percent.toLocaleString('pt-BR')}%`},legend:{bottom:0,left:0,textStyle:{color:css('--mut')}},series:[{type:'pie',radius:['48%','74%'],center:['50%','44%'],label:{show:false},itemStyle:{borderColor:css('--bg'),borderWidth:2},data:al.map(a=>({name:String(a.classe),value:+a.valor}))}]});
+  put('chAloc',{...base(),tooltip:{trigger:'item',backgroundColor:css('--bg'),borderColor:css('--rule'),textStyle:{color:css('--ink')},formatter:p=>`${esc(p.name)}<br>${brl(p.value)} · ${p.percent.toLocaleString('pt-BR')}%`},legend:{bottom:0,left:'center',textStyle:{color:css('--mut'),fontSize:12},itemWidth:10,itemHeight:10},series:[{type:'pie',radius:['42%','66%'],center:['50%','42%'],label:{show:false},itemStyle:{borderColor:css('--bg'),borderWidth:2},data:al.map(a=>({name:String(a.classe),value:+a.valor}))}]});
   renderPos();renderAtv();renderOps();
+  for(const v of ['posicao','ativos'])$(`.nav a[href="#/${v}"]`).hidden=$('#'+v).hidden;
+  route();
 }
+const VIEWS={geral:'Visão geral',comparar:'Contra os índices',posicao:'Posição atual',ativos:'Resultado por ativo',ops:'Operações',dados:'Dados e versões'};
+function route(){let v=location.hash.replace('#/','');const a=$(`.nav a[href="#/${v}"]`);if(!VIEWS[v]||(a&&a.hidden))v='geral';
+  document.body.dataset.v=v;$('#vt').textContent=VIEWS[v];document.title=`${VIEWS[v]} · Raio-X da Carteira`;
+  document.querySelectorAll('.nav a').forEach(x=>x.getAttribute('href')==='#/'+v?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'))}
+addEventListener('hashchange',route);route();
 function renderPos(){
   const L=(D.posicao||[]).filter(p=>+p.valor>0),tot=L.reduce((a,p)=>a+(+p.valor),0);
   $('#posicao').hidden=!L.length;if(!L.length)return;
@@ -480,7 +542,6 @@ $('#dX').addEventListener('click',()=>{const d=$('#dlg');d.close?d.close():d.rem
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dX').click()});
 $('#dlg').addEventListener('close',()=>{document.documentElement.style.overflow=''});
 ['#af','#ao'].forEach(id=>$(id).addEventListener('change',()=>D&&renderAtv()));
-$('#goPos').addEventListener('click',()=>{const el=$('#posicao');if(el.hidden){$('#src').textContent='O arquivo carregado não tem a posição atual. Gere o carteira.json de novo.';return}el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
 const dz=$('#drop');dz.addEventListener('dragover',e=>e.preventDefault());dz.addEventListener('drop',async e=>{e.preventDefault();const it=e.dataTransfer.items&&e.dataTransfer.items[0];fh=null;try{if(it&&it.getAsFileSystemHandle){const h=await it.getAsFileSystemHandle();if(h&&h.kind==='file'){fh=h;return readFile(await h.getFile())}}}catch(err){}readFile(e.dataTransfer.files[0])});
 $('#demo').addEventListener('click',()=>{$('#reload').hidden=true;load(sample(),'Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.')});
 $('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;document.querySelectorAll('#seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));const P=S.P,last=P[P.length-1].data;$('#to').value=last.slice(0,7);if(b.dataset.m==='0')$('#from').value=P[0].data.slice(0,7);else{const d=new Date(+last.slice(0,4),+last.slice(5,7)-1-+b.dataset.m,1);$('#from').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}render()});
