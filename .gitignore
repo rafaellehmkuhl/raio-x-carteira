@@ -1,0 +1,11 @@
+# dados pessoais: nunca versionar nem publicar
+b3-raw/
+mercado/
+dados/
+manual/
+*.xlsx
+carteira*.json
+# deploy privado
+deploy.sh
+deploy/
+.DS_Store
