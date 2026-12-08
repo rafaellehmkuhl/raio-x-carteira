@@ -113,9 +113,21 @@ pre{background:var(--soft);padding:14px;border-radius:8px;font-size:12.5px;overf
 .step a,.insight a{color:var(--acc)}
 code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
 mark{background:color-mix(in srgb,#f5c542 35%,transparent);color:inherit;padding:0 3px;border-radius:3px}
+#b3files{position:absolute;opacity:0;width:1px;height:1px}
+.dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;min-height:120px;padding:18px;border:2px dashed var(--rule);border-radius:12px;cursor:pointer;background:var(--soft);margin-bottom:12px}
+.dropzone:hover,.dropzone.over{border-color:var(--acc);background:var(--accs)}
+.dropzone b{font-size:15px}
+.flist{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.flist li{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:8px 12px;border:1px solid var(--rule);border-radius:8px;font-size:13px}
+.flist li .tag{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:99px;background:var(--accs);color:var(--acc);white-space:nowrap}
+.flist li .tag.bad{background:color-mix(in srgb,var(--neg) 15%,transparent);color:var(--neg)}
+a.btnlink{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:7px;border:1px solid var(--acc);text-decoration:none;font-weight:600}
+a.btnlink.primary{background:var(--acc);color:var(--panel)}
+#b3conf{white-space:pre-wrap;max-height:420px;margin:0;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
 #prompt{white-space:pre-wrap;max-height:460px;margin:0;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
 button.primary{background:var(--acc);color:var(--panel);border-color:var(--acc);font-weight:600}
 button.primary:hover{filter:brightness(1.1)}
+button:disabled{opacity:.45;cursor:not-allowed;filter:none}
 
 /* botão de informação + cartão flutuante */
 .info{display:inline-grid;place-items:center;width:17px;height:17px;min-height:0;padding:0;margin-left:4px;border-radius:50%;border:1px solid var(--mut);background:transparent;color:var(--mut);font:italic 600 11px/1 Georgia,serif;vertical-align:1px;text-transform:none;letter-spacing:0}
@@ -148,7 +160,7 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     <a href="#/posicao"><svg viewBox="0 0 24 24"><path d="M12 3v9l7 4"/><circle cx="12" cy="12" r="9"/></svg>Posição atual</a>
     <a href="#/ativos"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Resultado por ativo</a>
     <a href="#/ops"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Operações</a>
-    <a href="#/b3"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Conectar à B3</a>
+    <a href="#/b3"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Importar da B3</a>
     <a href="#/dados"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Dados e versões</a>
   </nav>
   <div class="src">
@@ -156,7 +168,7 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     <p id="src">Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.</p>
     <label for="file">Abrir carteira.json</label><input type="file" id="file" accept=".json,application/json">
     <button id="reload" type="button" hidden>Recarregar arquivo</button>
-    <a class="b3" href="#/b3">Ainda não tem o arquivo? Conectar à B3</a>
+    <a class="b3" href="#/b3">Ainda não tem o arquivo? Importar da B3</a>
   </div>
 </aside>
 
@@ -245,65 +257,51 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     </div>
   </section>
 
-  <!-- CONECTAR À B3 -->
+  <!-- IMPORTAR DA B3 -->
   <section class="view" id="v-b3">
-    <div class="card s12 insight"><b></b><p style="margin:0">A B3 não tem uma API aberta para pessoas físicas, então a “conexão” é em três passos: você baixa dois extratos, um agente de IA no seu computador (Claude Code, Codex ou similar) monta o <code>carteira.json</code>, e você abre o arquivo aqui. Os extratos e o arquivo gerado ficam no seu computador; este site não recebe nada.</p></div>
-    <div class="card s4 step">
+    <div class="card s12 insight"><b></b><p style="margin:0">Gere o seu <code>carteira.json</code> aqui mesmo: baixe dois extratos da B3 e arraste para esta página. O cálculo roda no seu navegador e os extratos não são enviados para lugar nenhum. Da internet vêm só as cotações públicas (Yahoo Finance, Banco Central e Tesouro Transparente).</p></div>
+    <div class="card s5 step">
       <span class="num">1</span>
       <h2>Baixe os extratos da B3</h2>
       <ol>
         <li>Entre na <a href="https://www.investidor.b3.com.br/" target="_blank" rel="noopener">Área do Investidor da B3</a> com a sua conta gov.br.</li>
-        <li><b>Extratos › Movimentação:</b> filtre o período inteiro, desde a primeira operação, e baixe em Excel. Se o site limitar o período, baixe em partes: o agente junta tudo.</li>
-        <li><b>Minha carteira › Posição:</b> baixe em Excel.</li>
-        <li>Guarde os arquivos numa pasta só e anote o caminho dela.</li>
+        <li>Abra <b>Extratos</b> e escolha a aba <b>Movimentação</b>. Filtre o período desde a sua primeira operação até hoje e baixe em <b>Excel</b>. Se o site limitar o tamanho do período, baixe um arquivo para cada parte: pode enviar todos juntos, as repetições são descartadas.</li>
+        <li>Na aba <b>Posição</b>, baixe em <b>Excel</b> a posição mais recente.</li>
+        <li>O extrato de <b>Negociação</b> não é necessário.</li>
       </ol>
+      <p class="mut" style="margin:10px 0 0">Os arquivos chegam com nomes como <code>movimentacao-2026-12-08….xlsx</code> e <code>posicao-2026-12-08….xlsx</code>.</p>
     </div>
-    <div class="card s4 step">
+    <div class="card s7 step">
       <span class="num">2</span>
-      <h2>Peça ao seu agente para montar o arquivo</h2>
-      <p class="mut">Use um agente que rode comandos no seu computador, como o Claude Code. Copie o prompt abaixo, troque o caminho entre colchetes pelo da sua pasta e cole no agente.</p>
-      <p class="mut">Ele baixa o código deste painel, busca as cotações públicas (Yahoo Finance, Banco Central, Tesouro Transparente), roda o conversor e confere o resultado com a sua posição na B3.</p>
+      <h2>Arraste os arquivos aqui</h2>
+      <label class="dropzone" for="b3files" id="b3drop"><b>Solte aqui os .xlsx da B3</b><span class="mut">ou clique para escolher · movimentação (um ou mais) e posição · <code>ajustes.json</code> opcional</span></label>
+      <input type="file" id="b3files" multiple accept=".xlsx,.json,application/json">
+      <ul id="b3list" class="flist"></ul>
+      <div class="flt"><button type="button" id="b3go" class="primary" disabled>Gerar carteira</button><button type="button" id="b3clr" hidden>Limpar</button><p class="mut" id="b3st" role="status" style="margin:0"></p></div>
     </div>
-    <div class="card s4 step">
-      <span class="num">3</span>
-      <h2>Abra o resultado aqui</h2>
-      <p class="mut">No fim, o agente informa onde salvou o <code>carteira.json</code>. Clique em <b>Abrir carteira.json</b>, na barra lateral, ou arraste o arquivo para a página.</p>
-      <p class="mut">Para atualizar depois, baixe extratos novos e peça ao agente para rodar o conversor de novo. As versões anteriores ficam guardadas em <a href="#/dados">Dados e versões</a>.</p>
+    <div class="card s12" id="b3res" hidden>
+      <div class="ch"><div><h2>Pronto: carteira gerada</h2><p class="mut">Já está aberta no painel e guardada como versão neste navegador. Confira abaixo se o que foi reconstruído bate com a posição da B3.</p></div>
+        <div class="flt"><button type="button" id="b3dl">Baixar carteira.json</button><a class="btnlink primary" href="#/geral">Ver o painel</a></div></div>
+      <pre id="b3conf"></pre>
     </div>
     <div class="card s12">
-      <div class="ch"><div><h2>Prompt para o agente</h2><p class="mut">Troque <mark>[CAMINHO DA PASTA COM OS EXTRATOS]</mark> antes de enviar.</p></div><button type="button" id="copyPrompt" class="primary">Copiar prompt</button></div>
+      <details>
+        <summary>Prefere que um agente de IA faça isso por você?</summary>
+        <p class="mut">Um agente que rode comandos no seu computador, como o Claude Code, pode fazer tudo: se ele controlar o seu navegador e você já estiver logado na B3, até baixa os extratos. Copie o prompt, troque <mark>[CAMINHO DA PASTA COM OS EXTRATOS]</mark> e cole no agente.</p>
+        <p><button type="button" id="copyPrompt" class="primary">Copiar prompt</button></p>
 <pre id="prompt">Quero gerar o arquivo carteira.json do painel Raio-X da Carteira a partir dos meus extratos da B3. Faça tudo localmente, no meu computador.
 
-Contexto
-- Código do painel e do conversor: https://github.com/rafaellehmkuhl/raio-x-carteira (README.md e scripts/build.py explicam os formatos).
-- Meus extratos da B3, em Excel, estão em: [CAMINHO DA PASTA COM OS EXTRATOS]
-  - Movimentação (Extratos > Movimentação), possivelmente em mais de um arquivo
-  - Posição (Minha carteira > Posição)
-
-Passos
-1. Clone o repositório numa pasta nova e leia README.md e scripts/build.py inteiros antes de começar.
-2. Copie os extratos para b3-raw/ com os nomes movimentacao-AAAA-MM-DD.xlsx e posicao-AAAA-MM-DD.xlsx (data de hoje). Se houver mais de um arquivo de movimentação, junte todos num só, com o cabeçalho uma vez e sem linhas duplicadas.
-3. Instale a dependência openpyxl (num ambiente virtual, se preferir).
-4. Baixe as séries públicas de mercado para mercado/, no formato que o README descreve. O início de todas é 6 meses antes da primeira operação da movimentação.
-   a) precos-yahoo-AAAA-MM-DD.json: para cada ação, FII, ETF e BDR da movimentação (ticker + ".SA"; ignore recibos de subscrição, como XXXX12 e XXXX13), e também para ^BVSP, ^GSPC e XFIX11.SA, chame
-      https://query1.finance.yahoo.com/v8/finance/chart/{SÍMBOLO}?interval=1d&amp;period1={unix do início}&amp;period2={unix de hoje}&amp;events=split
-      e grave {"SÍMBOLO": {"t": timestamp, "c": indicators.quote[0].close, "ev": {"splits": events.splits}}}. Use um User-Agent de navegador e espere meio segundo entre chamadas. Ativos sem dados (deslistados) podem ficar de fora: o conversor usa o último preço negociado.
-   b) bcb-mensal.json, a partir das séries SGS do Banco Central:
-      https://api.bcb.gov.br/dados/serie/bcdata.sgs.{CÓDIGO}/dados?formato=json&amp;dataInicial=dd/mm/aaaa&amp;dataFinal=dd/mm/aaaa
-      (12 = CDI diário em % ao dia; 433 = IPCA mensal em %; 1 = dólar PTAX venda diário; séries diárias aceitam no máximo 10 anos por chamada.)
-      Grave {"meses": ["AAAA-MM", ...], "CDI_indice": [...], "IPCA_indice": [...], "PTAX": [...]}, com um valor por mês até o mês atual:
-      CDI_indice = índice acumulado começando em 1000 e multiplicado por (1 + taxa/100) a cada dia útil, no último dia útil do mês;
-      IPCA_indice = índice acumulado começando em 100 e multiplicado por (1 + IPCA do mês/100);
-      PTAX = cotação do último dia útil do mês.
-   c) PrecoTaxaTesouroDireto.csv, do Tesouro Transparente:
-      https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv
-5. Rode python3 scripts/build.py. Se der erro, leia a mensagem e corrija os arquivos de entrada. Não mude a lógica do script sem me perguntar.
-6. Leia dados/conferencia.txt. Se houver diferenças de quantidade contra a posição da B3 (recibos convertidos, incorporações, títulos resgatados fora da B3, fundos de balcão sem registro de aplicação), proponha o manual/ajustes.json descrito no README, explique cada ajuste e só aplique depois que eu concordar. Rode o build de novo.
-7. Me mostre um resumo da conferência (diferenças restantes, ativos sem preço, estimativas) e o caminho completo de dados/carteira.json. Eu abro o arquivo no painel.
+1. Extratos. Se você consegue controlar o meu navegador e eu já estiver logado na Área do Investidor da B3 (https://www.investidor.b3.com.br/), baixe você mesmo, em Excel: Extratos > Movimentação (o período inteiro, desde a primeira operação; se o site limitar o período, baixe em partes) e Extratos > Posição. Caso contrário, use os arquivos que estão em: [CAMINHO DA PASTA COM OS EXTRATOS]. Nunca digite nem peça a minha senha.
+2. Clone https://github.com/rafaellehmkuhl/raio-x-carteira numa pasta nova e leia README.md e builder.js antes de começar.
+3. Copie os extratos para b3-raw/: movimentacao-*.xlsx (pode ser mais de um) e posicao-AAAA-MM-DD.xlsx.
+4. Rode: node builder.js .   (precisa de Node 18 ou mais novo; ele mesmo baixa as cotações públicas do Yahoo Finance, do Banco Central e do Tesouro).
+5. Leia dados/conferencia.txt. Se houver diferenças de quantidade contra a posição da B3 (recibos convertidos, incorporações, títulos resgatados fora da B3, fundos de balcão sem registro de aplicação), proponha o manual/ajustes.json descrito no README, explique cada ajuste e só aplique depois que eu concordar. Rode o builder de novo.
+6. Me mostre um resumo da conferência e o caminho completo de dados/carteira.json. Eu abro o arquivo no painel.
 
 Regras
-- Meus dados financeiros não saem do meu computador: não envie as planilhas nem o carteira.json para nenhum serviço e não faça commit nem push deles.
-- Só baixe dados públicos de mercado. Não use login nem senha meus em nenhum site.</pre>
+- Meus dados financeiros não saem do meu computador: não envie os extratos nem o carteira.json para nenhum serviço e não faça commit nem push deles.
+- Só baixe dados públicos de mercado.</pre>
+      </details>
     </div>
   </section>
 
@@ -353,6 +351,7 @@ Regras
   </div>
 </dialog>
 
+<script src="builder.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
 <script>
 {
@@ -469,7 +468,7 @@ function render(){
   for(const v of ['posicao','ativos'])$(`.nav a[href="#/${v}"]`).hidden=$('#'+v).hidden;
   route();
 }
-const VIEWS={geral:'Visão geral',comparar:'Contra os índices',posicao:'Posição atual',ativos:'Resultado por ativo',ops:'Operações',b3:'Conectar à B3',dados:'Dados e versões'};
+const VIEWS={geral:'Visão geral',comparar:'Contra os índices',posicao:'Posição atual',ativos:'Resultado por ativo',ops:'Operações',b3:'Importar da B3',dados:'Dados e versões'};
 function route(){let v=location.hash.replace('#/','');const a=$(`.nav a[href="#/${v}"]`);if(!VIEWS[v]||(a&&a.hidden))v='geral';
   document.body.dataset.v=v;$('#vt').textContent=VIEWS[v];document.title=`${VIEWS[v]} · Raio-X da Carteira`;
   document.querySelectorAll('.nav a').forEach(x=>x.getAttribute('href')==='#/'+v?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'))}
@@ -620,6 +619,39 @@ function ib(k){return INFO[k]?`<button type="button" class="info" data-i="${esc(
 $('#copyPrompt').addEventListener('click',async e=>{const b=e.currentTarget;
   try{await navigator.clipboard.writeText($('#prompt').textContent);b.textContent='Copiado!'}catch(err){getSelection().selectAllChildren($('#prompt'));b.textContent='Selecionado: use Cmd+C'}
   setTimeout(()=>b.textContent='Copiar prompt',2500)});
+// ---- importar da B3: lê os .xlsx e gera o carteira.json no próprio navegador (builder.js) ----
+const B3={files:[],aj:null,out:null};
+function b3kind(sheets){const hs=Object.values(sheets).map(r=>(r[0]||[]).map(String));
+  if(hs.some(h=>h.includes('Entrada/Saída')&&h.includes('Movimentação')))return 'mov';
+  if(hs.some(h=>h.some(c=>c.startsWith('Valor Atualizado'))))return 'pos';
+  if(hs.some(h=>h.includes('Data do Negócio')))return 'neg';return null}
+const B3LBL={mov:'Movimentação',pos:'Posição',neg:'Negociação: não precisa',aj:'ajustes.json',bad:'Não reconhecido'};
+function b3render(){const pos=B3.files.filter(f=>f.kind==='pos');
+  $('#b3list').innerHTML=B3.files.map(f=>`<li><span>${esc(f.name)}</span><span class="tag${['neg','bad'].includes(f.kind)||(f.kind==='pos'&&f!==pos[pos.length-1])?' bad':''}">${esc(f.kind==='pos'&&f!==pos[pos.length-1]?'Posição: usada a mais recente':B3LBL[f.kind])}</span></li>`).join('')+(B3.aj?`<li><span>ajustes.json</span><span class="tag">${B3LBL.aj}</span></li>`:'');
+  const hasM=B3.files.some(f=>f.kind==='mov'),hasP=pos.length>0;
+  $('#b3go').disabled=!(hasM&&hasP);$('#b3clr').hidden=!B3.files.length&&!B3.aj;
+  $('#b3st').textContent=!B3.files.length?'':!hasM?'Falta o extrato de Movimentação.':!hasP?'Falta o extrato de Posição.':'Tudo certo, pode gerar.'}
+async function b3add(list){
+  for(const f of list){try{
+    if(/\.json$/i.test(f.name)){B3.aj=JSON.parse(await f.text());continue}
+    const buf=await f.arrayBuffer();const kind=b3kind(await RaioX.readXlsx(buf))||'bad';B3.files.push({name:f.name,buf,kind})
+  }catch(e){B3.files.push({name:f.name,kind:'bad'})}}
+  B3.files.sort((a,b)=>a.name<b.name?-1:1);b3render()}
+$('#b3files').addEventListener('change',e=>{b3add([...e.target.files]);e.target.value=''});
+const b3dz=$('#b3drop');['dragenter','dragover'].forEach(t=>b3dz.addEventListener(t,e=>{e.preventDefault();b3dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>b3dz.addEventListener(t,()=>b3dz.classList.remove('over')));
+$('#b3clr').addEventListener('click',()=>{B3.files=[];B3.aj=null;$('#b3res').hidden=true;b3render()});
+$('#b3go').addEventListener('click',async()=>{const st=$('#b3st'),go=$('#b3go');
+  if(location.protocol==='file:'){st.textContent='Para baixar as cotações, abra esta página pelo site, não como arquivo local.';return}
+  const pos=B3.files.filter(f=>f.kind==='pos').pop();go.disabled=true;$('#b3res').hidden=true;
+  try{const res=await RaioX.fromFiles({movBufs:B3.files.filter(f=>f.kind==='mov').map(f=>f.buf),posBuf:pos.buf,posName:pos.name,ajustes:B3.aj,onStep:s=>st.textContent=s+'…'});
+    const text=JSON.stringify(res.carteira);B3.out=text;
+    load(res.carteira,`Gerado aqui a partir dos extratos da B3, às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}. Os dados ficam só neste navegador.`);
+    try{const id=await saveVersion(text,`gerado da B3 (posição ${pos.name.match(/\d{4}-\d{2}-\d{2}/)?.[0]||'sem data'})`,res.carteira);await refreshVers(id)}catch(e){}
+    $('#b3conf').textContent=res.conferencia;$('#b3res').hidden=false;st.textContent=res.diferencas?`Gerado, com ${res.diferencas} diferença(s) de quantidade: veja a conferência.`:'Gerado e conferido com a posição da B3.';
+    $('#b3res').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }catch(e){st.textContent='Não consegui gerar: '+e.message}finally{go.disabled=false}});
+$('#b3dl').addEventListener('click',()=>{if(!B3.out)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([B3.out],{type:'application/json'}));a.download='carteira.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 function opts(sel,label,vals){sel.innerHTML=`<option value="">${label}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}
 function load(data,label){
   try{S=prep(data)}catch(err){$('#src').textContent='Não consegui ler o arquivo: '+err.message;return}
@@ -670,7 +702,7 @@ $('#dX').addEventListener('click',()=>{const d=$('#dlg');d.close?d.close():d.rem
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dX').click()});
 $('#dlg').addEventListener('close',()=>{document.documentElement.style.overflow=''});
 ['#af','#ao'].forEach(id=>$(id).addEventListener('change',()=>D&&renderAtv()));
-const dz=$('#drop');dz.addEventListener('dragover',e=>e.preventDefault());dz.addEventListener('drop',async e=>{e.preventDefault();const it=e.dataTransfer.items&&e.dataTransfer.items[0];fh=null;try{if(it&&it.getAsFileSystemHandle){const h=await it.getAsFileSystemHandle();if(h&&h.kind==='file'){fh=h;return readFile(await h.getFile())}}}catch(err){}readFile(e.dataTransfer.files[0])});
+const dz=$('#drop');dz.addEventListener('dragover',e=>e.preventDefault());dz.addEventListener('drop',async e=>{e.preventDefault();const fl=[...(e.dataTransfer.files||[])];if(fl.some(f=>/\.xlsx$/i.test(f.name))){location.hash='#/b3';return b3add(fl)}const it=e.dataTransfer.items&&e.dataTransfer.items[0];fh=null;try{if(it&&it.getAsFileSystemHandle){const h=await it.getAsFileSystemHandle();if(h&&h.kind==='file'){fh=h;return readFile(await h.getFile())}}}catch(err){}readFile(e.dataTransfer.files[0])});
 $('#demo').addEventListener('click',()=>{$('#reload').hidden=true;load(sample(),'Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.')});
 $('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;document.querySelectorAll('#seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));const P=S.P,last=P[P.length-1].data;$('#to').value=last.slice(0,7);if(b.dataset.m==='0')$('#from').value=P[0].data.slice(0,7);else{const d=new Date(+last.slice(0,4),+last.slice(5,7)-1-+b.dataset.m,1);$('#from').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}render()});
 ['#from','#to'].forEach(id=>$(id).addEventListener('change',()=>{if(!S)return;document.querySelectorAll('#seg button').forEach(x=>x.setAttribute('aria-pressed',false));render()}));

@@ -8,49 +8,49 @@ Painel para analisar uma carteira de investimentos brasileira a partir dos extra
 - o resultado por ativo e por classe (preço médio, lucro ou prejuízo em cada venda, proventos);
 - a posição atual.
 
-O painel é um único `index.html`. Os dados não vão para nenhum servidor: você abre o seu `carteira.json`, ele é lido no navegador e fica guardado só ali (IndexedDB), com histórico de versões.
+O painel é um `index.html` com o `builder.js`. Os dados não vão para nenhum servidor: os extratos e o `carteira.json` são lidos no navegador e ficam guardados só ali (IndexedDB), com histórico de versões.
 
 ## Uso rápido
 
-1. Abra `index.html` no navegador (é preciso internet para carregar a biblioteca de gráficos).
-2. Clique em **Abrir carteira.json**. Sem arquivo, o painel mostra dados de exemplo inventados.
+1. Na Área do Investidor da B3, baixe em Excel os extratos de **Movimentação** (o período inteiro; pode ser em vários arquivos) e de **Posição**.
+2. No painel, abra **Importar da B3** e arraste os arquivos. O navegador monta o `carteira.json`, abre no painel e oferece o arquivo para baixar.
+3. Da próxima vez, use **Abrir carteira.json** ou a versão guardada no navegador. Sem arquivo, o painel mostra dados de exemplo inventados.
 
-## Gerar o `carteira.json`
+## Gerar o `carteira.json` pela linha de comando
 
-`scripts/build.py` monta o arquivo a partir dos extratos da B3 e de séries de mercado. Requer Python 3 e `openpyxl`.
+O mesmo `builder.js` roda no Node (18 ou mais novo), sem dependências:
 
 ```
 b3-raw/
-  movimentacao-AAAA-MM-DD-*.xlsx   # Extratos > Movimentação (Excel), período completo
-  posicao-AAAA-MM-DD-*.xlsx        # Minha carteira > Posição (Excel)
-mercado/
-  precos-yahoo-*.json              # {"PETR4.SA": {"t": [unix...], "c": [fechamento...], "ev": {"splits": {...}}}, "^BVSP": ..., "^GSPC": ...}
-  PrecoTaxaTesouroDireto.csv       # Tesouro Transparente (preços e taxas históricos)
-  bcb-mensal.json                  # {"meses": ["2019-10", ...], "CDI_indice": [...], "SELIC_indice": [...], "IPCA_indice": [...], "PTAX": [...]}
-  ifix-b3-mensal.json              # {"pontos": [["2019-10-31", 2791.98], ...]}  (opcional; sem ele usa XFIX11)
+  movimentacao-AAAA-MM-DD-*.xlsx   # Extratos > Movimentação (Excel); pode haver mais de um, as repetições são descartadas
+  posicao-AAAA-MM-DD-*.xlsx        # Extratos > Posição (Excel); usa o mais recente
 manual/
   ajustes.json                     # opcional, veja abaixo
 ```
 
-Depois rode:
-
 ```bash
-python3 scripts/build.py
+node builder.js .            # baixa as cotações e grava dados/carteira.json e dados/conferencia.txt
+node builder.js . --mercado  # usa séries já baixadas em mercado/ (formatos abaixo), sem internet
 ```
 
-O script gera, em `dados/`:
-
-- `carteira.json`: o arquivo que o painel lê;
-- `operacoes.csv`;
-- `patrimonio_mensal.csv`;
-- `conferencia.txt`: confere as quantidades com a posição da B3 e lista as estimativas.
+`conferencia.txt` confere as quantidades reconstruídas com a posição da B3 e lista as estimativas.
 
 As séries de mercado são públicas:
 
-- preços de ações e FIIs: endpoint de gráficos do Yahoo Finance;
-- CDI, Selic, PTAX e IPCA: Banco Central, SGS séries 12, 11, 1 e 433;
-- preços do Tesouro Direto: Tesouro Transparente;
-- IFIX: estatísticas de índices da B3.
+- preços de ações, FIIs, Ibovespa, S&P 500 e XFIX11: endpoint de gráficos do Yahoo Finance;
+- CDI, IPCA e dólar PTAX: Banco Central, SGS séries 12, 433 e 1;
+- preços do Tesouro Direto: Tesouro Transparente.
+
+No site, o Yahoo e o Tesouro passam por um proxy do próprio servidor (as fontes bloqueiam chamadas diretas do navegador). O proxy não guarda log das consultas.
+
+Formatos aceitos em `mercado/` com `--mercado`:
+
+```
+precos-yahoo-*.json         # {"PETR4.SA": {"t": [unix...], "c": [fechamento...], "ev": {"splits": {...}}}, "^BVSP": ..., "^GSPC": ...}
+PrecoTaxaTesouroDireto.csv  # CSV do Tesouro Transparente
+bcb-mensal.json             # {"meses": ["2019-10", ...], "CDI_indice": [...], "IPCA_indice": [...], "PTAX": [...]}
+ifix-b3-mensal.json         # {"pontos": [["2019-10-31", 2791.98], ...]}  (opcional; sem ele o IFIX é aproximado pelo XFIX11)
+```
 
 ### `manual/ajustes.json`
 
