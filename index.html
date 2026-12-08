@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raio-X da Carteira</title>
+<meta name="claude:search" content="Painel pessoal de investimentos que lê um arquivo JSON da própria carteira e mostra patrimônio, aportes, rentabilidade ajustada por aportes e resgates (método de cotas) e comparação com CDI, Selic, IFIX, Ibovespa, dólar e S&P 500. Inclui simulação de quanto o mesmo dinheiro teria virado em cada índice, retornos mensais, quedas máximas e a lista de operações. Parece um boletim financeiro com gráficos interativos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: boletim de banco central, sóbrio e preciso
+   IDEA: um extrato que se comporta como um fundo: a carteira vira cota
+   PICTURE: curva da cota contra os índices, grande, no topo
+   COLOUR+TYPE: branco, tinta #14161a, petróleo #0b5d63; Libre Caslon + Inter
+   LAYOUT: título com a conclusão, números-chave, gráfico principal, depois análises */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ebec);--mut:light-dark(#5b636b,#93a0a4);--rule:light-dark(#dfe3e6,#24323a);--acc:light-dark(#0b5d63,#4fb3b9);--pos:light-dark(#11734b,#4cc08a);--neg:light-dark(#b3261e,#f0857c);--soft:light-dark(#f3f6f6,#132024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:6px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1340px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>div{position:absolute;inset:0}
+.mut{color:var(--mut);font-size:14px}.scroll{overflow-x:auto}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lnk{all:unset;cursor:pointer;font-weight:600;color:var(--acc);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc) 35%,transparent);text-underline-offset:3px}
+.lnk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;border-bottom:1px solid var(--rule);padding-bottom:20px}
+.top h1{font-size:clamp(30px,4.2vw,50px)}
+.load{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.load label{display:inline-flex;align-items:center;background:var(--acc);color:#fff;border-radius:8px;padding:0 16px;min-height:44px;cursor:pointer;font-weight:600}
+.load input{position:absolute;opacity:0;width:1px;height:1px}
+#src{margin-top:10px}
+.vers{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.vers[hidden]{display:none}
+.vers select{max-width:100%}
+.vers button.warn{border-color:var(--neg);color:var(--neg)}
+@media(max-width:700px){.top{grid-template-columns:1fr}.load{justify-content:flex-start}}
+</style>
+<header class="band" id="drop">
+  <div class="top">
+    <div>
+      <p class="mut" style="margin:0 0 8px">Raio-X da carteira</p>
+      <h1 id="headline">Carregando…</h1>
+      <p id="src" class="mut">Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.</p>
+      <div id="vers" class="vers" hidden>
+        <label class="mut" for="verSel">Versão salva neste navegador</label>
+        <select id="verSel"></select>
+        <button type="button" id="verDel">Apagar esta versão</button>
+        <button type="button" id="verAll">Apagar todas</button>
+      </div>
+    </div>
+    <div class="load">
+      <label for="file">Abrir carteira.json</label><input type="file" id="file" accept=".json,application/json">
+      <button id="goPos" type="button">Posição atual</button>
+      <button id="reload" type="button" hidden>Recarregar arquivo</button>
+      <button id="demo" type="button">Usar exemplo</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-8px}
+.ctl .seg{display:flex;flex-wrap:wrap;gap:6px}
+.ctl .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:20px}
+.kpi{background:var(--bg);padding:14px 16px}
+.kpi b{display:block;font:600 clamp(20px,2.2vw,28px)/1.15 Inter,sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mut)}
+.up{color:var(--pos)}.dn{color:var(--neg)}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="ctl">
+    <div class="seg" id="seg">
+      <button type="button" data-m="12">12 meses</button><button type="button" data-m="24">2 anos</button><button type="button" data-m="60">5 anos</button><button type="button" data-m="0" aria-pressed="true">Tudo</button>
+    </div>
+    <label class="mut">de <input type="month" id="from"></label>
+    <label class="mut">até <input type="month" id="to"></label>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <details style="margin-top:12px"><summary class="mut" style="cursor:pointer">O que é TIR, MWR e TWR?</summary>
+    <p class="mut" style="max-width:70ch"><b>TIR</b> (taxa interna de retorno), também chamada de <b>MWR</b> (<i>money-weighted return</i>, rentabilidade ponderada pelo dinheiro): a taxa anual que explica o seu resultado em reais. Meses com muito dinheiro aplicado pesam mais que meses com pouco. É a que responde “quanto o meu dinheiro rendeu”. A <b>TIR acumulada</b> é essa taxa anual composta pelo período inteiro, para comparar com o TWR acumulado.</p>
+    <p class="mut" style="max-width:70ch"><b>TWR</b> (<i>time-weighted return</i>, rentabilidade ponderada pelo tempo ou por cotas): como os fundos medem. Cada mês pesa igual, não importa o tamanho da carteira. Responde “quão boas foram as escolhas”, mas pode enganar quando os meses bons aconteceram com pouco dinheiro.</p>
+  </details>
+</section>
+
+<style>
+#pos .grp td{background:var(--soft);font-weight:600}
+#pos td.n.pct{color:var(--mut)}
+.posTop{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between}
+</style>
+<section class="band" id="posicao">
+  <div class="posTop"><h2>Posição atual</h2><p class="mut" id="posNote" style="margin:0"></p></div>
+  <div class="scroll"><table class="stack" id="pos"><thead><tr><th>Ativo</th><th>Descrição</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">% da carteira</th><th>Vencimento</th><th class="n">Aplicado</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="band">
+  <h2>Rentabilidade por cotas (TWR) contra os índices</h2>
+  <p class="mut">A carteira é tratada como um fundo de cotas: aportes compram cotas e resgates vendem cotas pelo valor do dia, então entrar e sair dinheiro não distorce o percentual. Clique na legenda para esconder ou mostrar um índice; arraste a barra de baixo para dar zoom.</p>
+  <div class="fig" style="min-height:420px"><div id="chRent"></div></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-weight:600;font-size:13px;color:var(--mut)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<section class="band">
+  <h2>E se o mesmo dinheiro tivesse ido para outro lugar?</h2>
+  <p class="mut">Cada linha repete exatamente os seus aportes e resgates, nas mesmas datas e valores, só que aplicados no índice. O ponto de partida é o patrimônio no início do período escolhido.</p>
+  <div class="two">
+    <div class="fig" style="min-height:380px"><div id="chSim"></div></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Destino</th><th class="n">Teria hoje</th><th class="n">Diferença</th><th class="n">TIR (a.a.)</th><th class="n">TIR acumulada</th><th class="n">TWR no período</th></tr></thead><tbody id="simT"></tbody></table></div>
+  </div>
+</section>
+
+<section class="band two">
+  <div>
+    <h2>Patrimônio e dinheiro colocado</h2>
+    <p class="mut">A distância entre as duas linhas é o seu ganho acumulado em reais.</p>
+    <div class="fig"><div id="chPat"></div></div>
+  </div>
+  <div>
+    <h2>Retorno de cada mês</h2>
+    <p class="mut">Barras da carteira; a linha é o CDI do mês.</p>
+    <div class="fig"><div id="chMes"></div></div>
+  </div>
+</section>
+
+<section class="band two">
+  <div>
+    <h2>Quedas a partir do topo</h2>
+    <p class="mut">Quanto a cota estava abaixo do maior valor anterior.</p>
+    <div class="fig" style="min-height:280px"><div id="chDD"></div></div>
+  </div>
+  <div>
+    <h2>Onde o dinheiro está</h2>
+    <p class="mut" id="alocNote">Posição mais recente por classe.</p>
+    <div class="fig" style="min-height:280px"><div id="chAloc"></div></div>
+  </div>
+</section>
+
+<section class="band" id="ativos">
+  <h2>Resultado por ativo</h2>
+  <p style="margin:0 0 6px">Ver uma classe inteira: <span id="clsBtns"></span></p>
+  <p class="mut">Tudo o que você já teve. O resultado soma lucro nas vendas, proventos recebidos e, para o que ainda está na carteira, quanto ganharia ou perderia vendendo hoje. Clique num ativo para ver o histórico dele.</p>
+  <div class="flt"><select id="af"><option value="todos">Todos</option><option value="carteira">Em carteira</option><option value="encerrados">Encerrados</option></select>
+  <select id="ao"><option value="pior">Pior resultado primeiro</option><option value="melhor">Melhor resultado primeiro</option><option value="pct">Pior % primeiro</option><option value="cdi">Pior contra o CDI primeiro</option><option value="inv">Mais investido primeiro</option></select></div>
+  <p class="mut" id="atvN"></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Ativo</th><th>Classe</th><th>Situação</th><th class="n">Investido</th><th class="n">Recebido + proventos</th><th class="n">Valor hoje</th><th class="n">Resultado</th><th class="n">%</th><th class="n">Contra o CDI</th></tr></thead><tbody id="atvT"></tbody></table></div>
+</section>
+
+<style>
+#dlg{border:0;border-radius:14px;padding:0;width:min(1000px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#dlg::backdrop{background:rgba(10,14,16,.55)}
+#dlg{overflow:auto;overscroll-behavior:contain}
+#dlg .scroll{overscroll-behavior-x:contain}
+html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
+#dlg .hd{position:sticky;top:0;background:var(--bg);display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:20px 22px 12px;border-bottom:1px solid var(--rule);z-index:1}
+#dlg .bd{padding:16px 22px 24px}
+#dK{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+@media(max-width:700px){#dK{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<dialog id="dlg" aria-labelledby="dT">
+  <div class="hd"><div><h2 id="dT" style="margin:0"></h2><p class="mut" id="dS" style="margin:4px 0 0"></p></div><button type="button" id="dX" aria-label="Fechar">Fechar</button></div>
+  <div class="bd">
+    <div id="dK"></div>
+    <p class="mut" id="dN"></p>
+    <h3 style="margin:18px 0 6px;font-size:17px">E se o mesmo dinheiro tivesse ido para um índice?</h3>
+    <p class="mut" style="margin:0 0 8px">Mesmas compras e mesmas retiradas (vendas e proventos), nas mesmas datas, aplicadas em cada índice até hoje.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Destino</th><th class="n">Resultado total</th><th class="n">%</th><th class="n">Comparação</th></tr></thead><tbody id="dB"></tbody></table></div>
+    <div id="dAw" hidden>
+      <h3 style="margin:18px 0 6px;font-size:17px">Ativos da classe</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Ativo</th><th>Situação</th><th class="n">Investido</th><th class="n">Resultado</th><th class="n">%</th><th class="n">Contra o CDI</th></tr></thead><tbody id="dA"></tbody></table></div>
+    </div>
+    <h3 style="margin:18px 0 6px;font-size:17px">Movimentações <span class="mut" id="dC"></span></h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Tipo</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Preço médio</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="dO"></tbody></table></div>
+  </div>
+</dialog>
+
+<style>
+.flt{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.flt input{flex:1 1 220px}
+</style>
+<section class="band">
+  <h2>Operações</h2>
+  <div class="flt"><input id="q" type="search" placeholder="Buscar ativo ou corretora"><select id="ft"></select><select id="fc"></select></div>
+  <p class="mut" id="opsN"></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Tipo</th><th>Ativo</th><th>Classe</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="ops"></tbody></table></div>
+  <p style="text-align:center;margin-top:16px"><button id="more" type="button" hidden>Mostrar mais 100</button></p>
+</section>
+
+<section class="band">
+  <details>
+    <summary style="cursor:pointer;font-weight:600">Formato do arquivo carteira.json</summary>
+    <p class="mut">Datas em AAAA-MM-DD. Valores em reais. Fluxos positivos são aportes, negativos são resgates. Índices são séries de nível (qualquer base): CDI e Selic como índice acumulado, dólar como cotação, S&amp;P 500 já convertido para reais.</p>
+<pre style="background:var(--soft);padding:14px;border-radius:8px;font-size:13px"><code>{
+  "patrimonio": [{"data":"2024-01-31","valor":85000}, …],
+  "fluxos":     [{"data":"2024-02-05","valor":1500}, {"data":"2024-06-10","valor":-15000}, …],
+  "benchmarks": {"CDI":[{"data":"2024-01-31","valor":1000.0}, …], "SELIC":[…], "IPCA":[…], "IFIX":[…], "IBOV":[…], "USD":[…], "SP500":[…]},
+  "operacoes":  [{"data":"2024-02-05","tipo":"Compra","ativo":"ABCD11","classe":"FII","corretora":"Corretora A","quantidade":10,"preco":99.8,"valor":998}, …],
+  "alocacao":   [{"classe":"Tesouro Direto","valor":41000}, …]
+}</code></pre>
+  </details>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=(v,d=0)=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=(v,d=1)=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+Math.abs(v*100).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const cls=v=>v>=0?'up':'dn';
+const BM=[['CDI','CDI'],['SELIC','Selic'],['IPCA','Inflação (IPCA)'],['IFIX','IFIX'],['IBOV','Ibovespa'],['USD','Dólar'],['SP500','S&P 500 em R$']];
+const by=(a,b)=>a.data<b.data?-1:a.data>b.data?1:0;
+
+function sample(){
+  let seed=11;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const g=()=>{let u=0;for(let i=0;i<6;i++)u+=rnd();return(u-3)/Math.sqrt(.5)};
+  const cdi={2020:.0022,2021:.0037,2022:.0098,2023:.0102,2024:.0088,2025:.0112,2026:.0116};
+  const d=[];for(let y=2020;y<=2026;y++)for(let m=1;m<=12;m++){if(y===2026&&m>11)break;d.push(`${y}-${String(m).padStart(2,'0')}-28`)}
+  const ix={CDI:[1000],SELIC:[1000],IPCA:[100],IFIX:[2800],IBOV:[115000],USD:[4.1],SP500:[13300]};
+  const pat=[{data:d[0],valor:20000}],flu=[{data:d[0],valor:20000}];
+  for(let i=1;i<d.length;i++){
+    const c=cdi[+d[i].slice(0,4)];
+    const r={CDI:c,SELIC:c-.00004,IPCA:.004+.002*g(),IFIX:.006+.03*g(),IBOV:.007+.055*g(),USD:.003+.035*g(),SP500:.011+.045*g()};
+    for(const k in ix)ix[k].push(ix[k][i-1]*(1+r[k]));
+    const rp=.5*c+.3*r.IFIX+.2*r.IBOV+.004*g();
+    let f=Math.round((1200+900*rnd())/50)*50;
+    if(d[i]==='2024-06-28')f=-15000;if(d[i]==='2026-03-28')f=-8000;
+    flu.push({data:d[i],valor:f});pat.push({data:d[i],valor:Math.round(pat[i-1].valor*(1+rp)+f)});
+  }
+  const benchmarks={};for(const k in ix)benchmarks[k]=d.map((x,i)=>({data:x,valor:ix[k][i]}));
+  const O=[['2020-06-15','Compra','ABCD3','Ações','Corretora A',100,18.4],['2020-11-03','Compra','WXYZ11','FII','Corretora A',50,98.2],['2021-04-12','Compra','Tesouro Selic 2027','Tesouro Direto','Corretora B',0.5,10620],['2021-09-20','Venda','ABCD3','Ações','Corretora A',100,22.1],['2022-03-08','Compra','Tesouro IPCA+ 2035','Tesouro Direto','Corretora B',2,2950],['2022-08-15','Rendimento','WXYZ11','FII','Corretora A',50,0.85],['2023-05-10','Compra','FGHI11','FII','Corretora A',80,9.6],['2023-12-01','Aplicação','CDB Banco Exemplo','Renda fixa privada','Corretora B',1,8000],['2024-06-10','Venda','Tesouro Selic 2027','Tesouro Direto','Corretora B',0.5,14200],['2025-02-14','Compra','JKLM3','Ações','Corretora A',40,31.5],['2025-11-17','Rendimento','FGHI11','FII','Corretora A',80,0.1],['2026-08-15','Vencimento','CDB Banco Exemplo','Renda fixa privada','Corretora B',1,9480]];
+  const operacoes=O.map(([data,tipo,ativo,classe,corretora,quantidade,preco])=>({data,tipo,ativo,classe,corretora,quantidade,preco,valor:+(quantidade*preco).toFixed(2)}));
+  const last=pat[pat.length-1].valor;
+  const alocacao=[['Tesouro Direto',.46],['FII',.22],['Renda fixa privada',.18],['Ações',.14]].map(([classe,p])=>({classe,valor:Math.round(last*p)}));
+  const posicao=[['Tesouro Direto','Tesouro Selic 2028','SELIC',.24,null,'01/03/2028'],['Tesouro Direto','Tesouro IPCA+ 2035','IPCA',.22,null,'15/05/2035'],['Renda fixa privada','CDB exemplo','Banco Exemplo · IPCA',.18,null,'28/01/2030'],['FII','WXYZ11','Fundo imobiliário exemplo',.2,100,null],['Ações','ABCD3','Empresa exemplo',.16,25,null]].map(([classe,ativo,nome,p,preco,vencimento])=>{const valor=Math.round(last*p);return{classe,ativo,nome,corretora:'Corretora A',quantidade:preco?Math.round(valor/preco):null,preco,valor,aplicado:classe==='Tesouro Direto'?Math.round(valor*.85):null,vencimento}});
+  return{patrimonio:pat,fluxos:flu,benchmarks,operacoes,alocacao,posicao};
+}
+
+let S=null,D=null,R=null,shown=100,fh=null,lastFile=null;const charts={};
+function prep(data){
+  const P=[...(data.patrimonio||[])].filter(x=>x&&x.data&&isFinite(+x.valor)).map(x=>({data:String(x.data).slice(0,10),valor:+x.valor})).sort(by);
+  if(P.length<2)throw new Error('O arquivo precisa de pelo menos dois pontos em "patrimonio".');
+  const fl=[...(data.fluxos||[])].filter(x=>x&&x.data).map(x=>({data:String(x.data).slice(0,10),valor:+x.valor||0})).sort(by);
+  let j=0;const F=P.map((p,i)=>{let s=0;while(j<fl.length&&fl[j].data<=p.data){if(i>0)s+=fl[j].valor;j++}return s});
+  const B={};for(const[k]of BM){const ser=(data.benchmarks||{})[k];if(!Array.isArray(ser)||!ser.length)continue;const s=ser.map(x=>({data:String(x.data).slice(0,10),valor:+x.valor})).filter(x=>x.valor>0).sort(by);let q=0,l=null;B[k]=P.map(p=>{while(q<s.length&&s[q].data<=p.data){l=s[q].valor;q++}return l})}
+  return{P,F,B};
+}
+function calc(s,e){
+  const{P,F,B}=S,dates=[],pat=[],inv=[],cota=[1],sims={};let a=P[s].valor;
+  for(let i=s;i<=e;i++){if(i>s){a+=F[i];const pv=P[i-1].valor,c=cota[cota.length-1];cota.push(pv>0?c*(P[i].valor-F[i])/pv:c)}dates.push(P[i].data);pat.push(P[i].valor);inv.push(a)}
+  for(const k in B){const b=B[k];let st=s;while(st<=e&&b[st]==null)st++;if(st>e)continue;let v=P[s].valor;const val=[],nrm=[];for(let i=s;i<=e;i++){if(i>st&&b[i]&&b[i-1])v=v*b[i]/b[i-1]+F[i];else if(i>s)v+=F[i];val.push(v);nrm.push(i<st?null:b[i]/b[st])}sims[k]={val,nrm}}
+  return{dates,pat,inv,cota,sims};
+}
+
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAL=()=>[css('--acc'),'#8a6d1f','#7b4fa3','#c2410c','#2f6db5','#6b7280','#0f766e'];
+function base(){const ink=css('--ink'),mut=css('--mut'),rule=css('--rule');return{
+  textStyle:{fontFamily:'Inter, sans-serif',color:ink},color:PAL(),animationDuration:400,
+  grid:{left:8,right:16,top:40,bottom:56,containLabel:true},
+  tooltip:{trigger:'axis',backgroundColor:css('--bg'),borderColor:rule,textStyle:{color:ink},valueFormatter:null},
+  legend:{top:0,left:0,textStyle:{color:mut},itemWidth:16,itemHeight:3,icon:'rect'},
+  xAxis:{type:'category',boundaryGap:false,axisLine:{lineStyle:{color:rule}},axisLabel:{color:mut,hideOverlap:true},axisTick:{show:false}},
+  yAxis:{type:'value',splitLine:{lineStyle:{color:rule}},axisLabel:{color:mut}}}}
+function put(id,opt){const el=document.getElementById(id);let c=charts[id];if(!c){c=echarts.init(el,null,{renderer:'canvas'});charts[id]=c;new ResizeObserver(()=>c.resize()).observe(el)}c.setOption(opt,true)}
+const mlab=d=>{const[y,m]=d.split('-');return`${m}/${y.slice(2)}`};
+const kfmt=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:0})+' mil':String(Math.round(v));
+
+function xirr(cf){if(cf.length<2)return null;const t0=cf[0][0];if(cf[cf.length-1][0]-t0<20)return null;
+  const f=r=>cf.reduce((s,[t,a])=>s+a/Math.pow(1+r,(t-t0)/365.25),0);let lo=-0.95,hi=3,flo=f(lo),fhi=f(hi);if(!(flo*fhi<0))return null;
+  for(let i=0;i<200;i++){const m=(lo+hi)/2,fm=f(m);if(flo*fm<=0){hi=m}else{lo=m;flo=fm}}return (lo+hi)/2}
+function render(){
+  const{P}=S,from=$('#from').value,to=$('#to').value;
+  let s=P.findIndex(p=>p.data.slice(0,7)>=from);if(s<0)s=0;
+  let e=P.length-1;while(e>s&&P[e].data.slice(0,7)>to)e--;
+  if(e<=s){e=Math.min(P.length-1,s+1);s=Math.max(0,e-1)}
+  R=calc(s,e);const{dates,pat,inv,cota,sims}=R,n=dates.length-1;
+  const twr=cota[n]-1,yrs=(new Date(dates[n])-new Date(dates[0]))/31557600000;
+  const ann=yrs>=1?Math.pow(cota[n],1/yrs)-1:null,cdi=sims.CDI?sims.CDI.nrm[n]-1:null,gain=pat[n]-inv[n];
+  const cdiR=sims.CDI?pat[n]-sims.CDI.val[n]:null;
+  // TIR: rentabilidade ponderada pelo dinheiro (mesmos fluxos usados na simulação)
+  const dn=d=>new Date(d+'T00:00:00Z').getTime()/864e5;
+  const cfBase=[[dn(dates[0]),-pat[0]]];for(let i=1;i<=n;i++)if(S.F[s+i])cfBase.push([dn(dates[i]),-S.F[s+i]]);
+  const irr=xirr([...cfBase,[dn(dates[n]),pat[n]]]),irrC=sims.CDI?xirr([...cfBase,[dn(dates[n]),sims.CDI.val[n]]]):null;
+  const cum=irr==null?null:Math.pow(1+irr,yrs)-1,cumC=irrC==null?null:Math.pow(1+irrC,yrs)-1;
+  R.irr=irr;R.irrC=irrC;
+  if(irr!=null&&irrC!=null){$('#headline').textContent=`Ponderado pelo dinheiro, a carteira rendeu ${pct(irr)} ao ano, contra ${pct(irrC)} do CDI: em reais, ${cdiR>=0?'ficou '+brl(Math.abs(cdiR))+' à frente':'ficou '+brl(Math.abs(cdiR))+' atrás'}`}else
+  $('#headline').textContent=cdi!=null?`A carteira rendeu ${pct(twr)} no período, contra ${pct(cdi)} do CDI; em reais, ficou ${brl(Math.abs(cdiR))} ${cdiR>=0?'à frente':'atrás'}`:`A carteira rendeu ${pct(twr)} no período`;
+  const pp=(irr!=null&&irrC!=null)?irr-irrC:null;
+  const K=[['Patrimônio',brl(pat[n]),`em ${dates[n].split('-').reverse().join('/')}`,''],
+    ['Ganho em reais',brl(gain),'patrimônio menos o dinheiro colocado',cls(gain)],
+    ['Rentabilidade (TIR)',irr==null?'—':pct(irr)+' a.a.',irr==null?'ponderada pelo dinheiro (MWR)':`${pct(cum)} acumulada no período · ponderada pelo dinheiro (MWR)`,irr==null?'':cls(irr)],
+    ['CDI com o mesmo dinheiro (TIR)',irrC==null?'—':pct(irrC)+' a.a.',irrC==null?'sem série do CDI':`${pct(cumC)} acumulada · mesmos aportes e resgates · teria ${brl(sims.CDI.val[n])}`,''],
+    ['Contra o CDI',pp==null?'—':(irrC>0?Math.round(irr/irrC*100)+'% do CDI':(pp>=0?'+':'−')+Math.abs(pp*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p.'),pp==null?'':`${pp>=0?'+':'−'}${Math.abs(pp*100).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p. ao ano · ${cdiR>=0?'+':'−'}${brl(Math.abs(cdiR))}`,pp==null?'':cls(pp)],
+    ['Rentabilidade por cotas (TWR)',pct(twr),cdi==null?'no período, sem pesar o tamanho da carteira':`no período · CDI ${pct(cdi)} · não pesa o tamanho da carteira`,'']];
+  $('#kpis').innerHTML=K.map(([t,v,sub,c])=>`<div class="kpi"><span>${t}</span><b class="${c}">${esc(v)}</b><span>${esc(sub)}</span></div>`).join('');
+  const X=dates.map(mlab),zoom=[{type:'inside'},{type:'slider',height:18,bottom:8,borderColor:css('--rule'),textStyle:{color:css('--mut')}}];
+  const lines=[{name:'Carteira',type:'line',data:cota.map(c=>+((c-1)*100).toFixed(2)),showSymbol:false,lineStyle:{width:3},z:5}];
+  for(const[k,l]of BM)if(sims[k])lines.push({name:l,type:'line',data:sims[k].nrm.map(v=>v==null?null:+((v-1)*100).toFixed(2)),showSymbol:false,lineStyle:{width:1.6}});
+  const pal=PAL();lines.forEach((l,i)=>l.itemStyle={color:i===0?css('--ink'):pal[(i-1)%pal.length]});
+  put('chRent',{...base(),dataZoom:zoom,xAxis:{...base().xAxis,data:X},yAxis:{...base().yAxis,axisLabel:{color:css('--mut'),formatter:v=>v+'%'}},tooltip:{...base().tooltip,valueFormatter:v=>v==null?'—':pct(v/100)},series:lines});
+  const sl=[{name:'Sua carteira',type:'line',data:pat,showSymbol:false,lineStyle:{width:3},itemStyle:{color:css('--ink')},z:5}];
+  BM.forEach(([k,l],i)=>{if(sims[k])sl.push({name:l,type:'line',data:sims[k].val.map(v=>Math.round(v)),showSymbol:false,lineStyle:{width:1.6},itemStyle:{color:pal[i%pal.length]}})});
+  put('chSim',{...base(),dataZoom:zoom,xAxis:{...base().xAxis,data:X},yAxis:{...base().yAxis,axisLabel:{color:css('--mut'),formatter:kfmt}},tooltip:{...base().tooltip,valueFormatter:v=>brl(v)},series:sl});
+  const rows=[['Sua carteira',pat[n],null,twr,true,irr]];for(const[k,l]of BM)if(sims[k])rows.push([l,sims[k].val[n],pat[n]-sims[k].val[n],sims[k].nrm[n]-1,false,xirr([...cfBase,[dn(dates[n]),sims[k].val[n]]])]);
+  $('#simT').innerHTML=rows.map(([l,v,df,r,me,ir])=>`<tr${me?' style="font-weight:600"':''}><td>${esc(l)}</td><td class="n">${brl(v)}</td><td class="n ${df==null?'':cls(df)}">${df==null?'—':(df>=0?'você ganhou ':'você perdeu ')+brl(Math.abs(df))}</td><td class="n">${ir==null?'—':pct(ir)}</td><td class="n">${ir==null?'—':pct(Math.pow(1+ir,yrs)-1)}</td><td class="n">${pct(r)}</td></tr>`).join('');
+  put('chPat',{...base(),dataZoom:[{type:'inside'}],grid:{...base().grid,bottom:16},xAxis:{...base().xAxis,data:X},yAxis:{...base().yAxis,axisLabel:{color:css('--mut'),formatter:kfmt}},tooltip:{...base().tooltip,valueFormatter:v=>brl(v)},series:[{name:'Patrimônio',type:'line',data:pat,showSymbol:false,areaStyle:{opacity:.12},itemStyle:{color:css('--acc')},lineStyle:{width:2.5}},{name:'Dinheiro colocado (líquido)',type:'line',step:'end',data:inv.map(Math.round),showSymbol:false,itemStyle:{color:css('--mut')},lineStyle:{width:1.6,type:'dashed'}}]});
+  const mk=[],mr=[],mc=[];let lastI=0;for(let i=1;i<=n;i++){const endOfMonth=i===n||dates[i+1].slice(0,7)!==dates[i].slice(0,7);if(!endOfMonth)continue;mk.push(mlab(dates[i]));mr.push(+((cota[i]/cota[lastI]-1)*100).toFixed(2));mc.push(sims.CDI?+((sims.CDI.nrm[i]/sims.CDI.nrm[lastI]-1)*100).toFixed(2):null);lastI=i}
+  put('chMes',{...base(),dataZoom:[{type:'inside'}],grid:{...base().grid,bottom:16},xAxis:{...base().xAxis,boundaryGap:true,data:mk},yAxis:{...base().yAxis,axisLabel:{color:css('--mut'),formatter:v=>v+'%'}},tooltip:{...base().tooltip,valueFormatter:v=>v==null?'—':pct(v/100,2)},series:[{name:'Carteira',type:'bar',data:mr.map(v=>({value:v,itemStyle:{color:v>=0?css('--pos'):css('--neg')}})),barMaxWidth:14},...(sims.CDI?[{name:'CDI',type:'line',data:mc,showSymbol:false,itemStyle:{color:css('--ink')},lineStyle:{width:1.4}}]:[])]});
+  let pk=0;const dd=cota.map(c=>{pk=Math.max(pk,c);return+((c/pk-1)*100).toFixed(2)});
+  put('chDD',{...base(),legend:{show:false},grid:{...base().grid,top:12,bottom:16},xAxis:{...base().xAxis,data:X},yAxis:{...base().yAxis,max:0,axisLabel:{color:css('--mut'),formatter:v=>v+'%'}},tooltip:{...base().tooltip,valueFormatter:v=>pct(v/100)},series:[{name:'Queda',type:'line',data:dd,showSymbol:false,areaStyle:{opacity:.25},itemStyle:{color:css('--neg')},lineStyle:{width:1.4}}]});
+  const al=(D.alocacao||[]).filter(a=>+a.valor>0);
+  $('#alocNote').textContent=al.length?'Posição mais recente por classe.':'O arquivo não trouxe "alocacao".';
+  put('chAloc',{...base(),tooltip:{trigger:'item',backgroundColor:css('--bg'),borderColor:css('--rule'),textStyle:{color:css('--ink')},formatter:p=>`${esc(p.name)}<br>${brl(p.value)} · ${p.percent.toLocaleString('pt-BR')}%`},legend:{bottom:0,left:0,textStyle:{color:css('--mut')}},series:[{type:'pie',radius:['48%','74%'],center:['50%','44%'],label:{show:false},itemStyle:{borderColor:css('--bg'),borderWidth:2},data:al.map(a=>({name:String(a.classe),value:+a.valor}))}]});
+  renderPos();renderAtv();renderOps();
+}
+function renderPos(){
+  const L=(D.posicao||[]).filter(p=>+p.valor>0),tot=L.reduce((a,p)=>a+(+p.valor),0);
+  $('#posicao').hidden=!L.length;if(!L.length)return;
+  const dd=D.posicao_data?String(D.posicao_data).slice(0,10).split('-').reverse().join('/'):'';
+  $('#posNote').textContent=`${L.length} ativos · ${brl(tot,2)}${dd?' · posição da B3 em '+dd:''}`;
+  const g={};for(const p of L)(g[p.classe]=g[p.classe]||[]).push(p);
+  const num=v=>v==null||v===''?'':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:4});
+  const pc=v=>(v/tot*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  $('#pos tbody').innerHTML=Object.entries(g).sort((a,b)=>b[1].reduce((s,p)=>s+p.valor,0)-a[1].reduce((s,p)=>s+p.valor,0)).map(([c,ps])=>{const st=ps.reduce((s,p)=>s+(+p.valor),0);
+    return `<tr class="grp"><td colspan="5"><button type="button" class="lnk" data-k="${esc('classe:'+c)}">${esc(c)}</button></td><td class="n">${esc(brl(st,2))}</td><td class="n">${pc(st)}</td><td colspan="2"></td></tr>`+ps.map(p=>{const ap=p.aplicado!=null?+p.aplicado:null,gn=ap!=null?(+p.valor)/ap-1:null;
+      return `<tr><td><button type="button" class="lnk" data-k="${esc(p.chave||p.ativo)}">${esc(p.ativo)}</button></td><td>${esc(p.nome)}</td><td>${esc(p.corretora)}</td><td class="n">${esc(num(p.quantidade))}</td><td class="n">${p.preco==null?'':esc(brl(p.preco,2))}</td><td class="n">${esc(brl(p.valor,2))}</td><td class="n pct">${pc(+p.valor)}</td><td style="white-space:nowrap">${esc(p.vencimento||'')}</td><td class="n">${ap==null?'':esc(brl(ap,2))+` <span class="${cls(gn)}">${pct(gn)}</span>`}</td></tr>`}).join('')}).join('');
+}
+function renderOps(){
+  const q=$('#q').value.trim().toLowerCase(),t=$('#ft').value,c=$('#fc').value;
+  const L=(D.operacoes||[]).filter(o=>(!t||o.tipo===t)&&(!c||o.classe===c)&&(!q||`${o.ativo} ${o.corretora}`.toLowerCase().includes(q))).sort((a,b)=>-by(a,b));
+  const n=Math.min(shown,L.length);$('#opsN').textContent=L.length>n?`Mostrando ${n} de ${L.length} operações, das mais recentes para as mais antigas`:`${L.length} operações`;
+  $('#more').hidden=L.length<=n;$('#more').textContent=`Mostrar mais ${Math.min(100,L.length-n)}`;
+  const num=v=>v==null||v===''?'':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:4});
+  $('#ops').innerHTML=L.slice(0,n).map(o=>`<tr><td style="white-space:nowrap">${esc(String(o.data).slice(0,10).split('-').reverse().join('/'))}</td><td>${esc(o.tipo)}</td><td>${o.chave?`<button type="button" class="lnk" data-k="${esc(o.chave)}">${esc(short(o.ativo))}</button>`:esc(o.ativo)}</td><td>${esc(o.classe)}</td><td>${esc(o.corretora)}</td><td class="n">${esc(num(o.quantidade))}</td><td class="n">${o.preco==null?'':esc(brl(o.preco,2))}</td><td class="n">${o.valor==null?'':esc(brl(o.valor,2))}</td><td class="n">${resCell(o)}</td></tr>`).join('');
+}
+function short(a){a=String(a||'');const m=a.match(/^(CDB|LCA|LCI|CFF) - ([^ ]+)/);return m?`${m[1]} ${m[2]}`:a}
+function resCell(o){if(o.resultado==null)return '';const r=+o.resultado,c=+o.custo;const p=c>0?` (${pct(r/c)})`:'';return `<span class="${cls(r)}">${r>=0?'lucro ':'prejuízo '}${esc(brl(Math.abs(r),2))}${p}</span>`}
+const ATV=()=>D.ativos||[];
+const dnum=s=>{const[y,m,d]=String(s).slice(0,10).split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+function idxAt(ser,date){if(!ser||!ser.length)return null;const t=dnum(date);if(t<dnum(ser[0].data))return null;
+  let lo=0,hi=ser.length-1;if(t>=dnum(ser[hi].data))return +ser[hi].valor;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(dnum(ser[m].data)<=t)lo=m;else hi=m}
+  const a=ser[lo],b=ser[hi],f=(t-dnum(a.data))/(dnum(b.data)-dnum(a.data));return a.valor*Math.pow(b.valor/a.valor,f)}
+const BUYT=/^(Compra|Subscrição|Aplicação)$/,OUTT=/^(Venda|Vencimento|Resgate|Rendimento|Juros|Resgate em dinheiro)$/;
+const benchCache={};
+function cmpAsset(a){
+  if(benchCache[a.chave])return benchCache[a.chave];
+  const ops=(D.operacoes||[]).filter(o=>(a.keys?a.keys.has(o.chave):o.chave===a.chave)&&o.valor!=null);const B=D.benchmarks||{};const out={};
+  for(const[k,l]of BM){const ser=(B[k]||[]).filter(x=>x&&x.data&&+x.valor>0).sort(by);if(!ser.length)continue;
+    const last=+ser[ser.length-1].valor;let V=0,ok=true;
+    for(const o of ops){const sg=BUYT.test(o.tipo)?1:OUTT.test(o.tipo)?-1:o.tipo==='Taxa'?1:0;if(!sg)continue;const i=idxAt(ser,o.data);if(i==null){ok=false;break}V+=sg*(+o.valor)*last/i}
+    if(!ok){out[k]=null;continue}
+    const outs=a.recebido+a.proventos,res=V+outs-a.investido;
+    out[k]={nome:l,teria:V,res,pct:a.investido?res/a.investido:null,diff:(a.em_carteira?a.valor_atual:0)-V};
+  }
+  return benchCache[a.chave]=out;
+}
+function aggClass(c){
+  const L=ATV().filter(a=>a.classe===c);const s=f=>L.reduce((t,a)=>t+(+a[f]||0),0);
+  const held=L.filter(a=>a.em_carteira);
+  const ag={chave:'classe:'+c,ativo:c,classe:c,lista:L,keys:new Set(L.map(a=>a.chave)),investido:s('investido'),recebido:s('recebido'),proventos:s('proventos'),realizado:s('realizado'),
+    valor_atual:held.reduce((t,a)=>t+a.valor_atual,0),custo_atual:held.reduce((t,a)=>t+a.custo_atual,0),em_carteira:held.length>0,estimado:L.some(a=>a.estimado)};
+  ag.aberto=ag.valor_atual-ag.custo_atual;ag.resultado=ag.realizado+ag.proventos+ag.aberto;ag.pct=ag.investido?ag.resultado/ag.investido:null;
+  ag.nome=`${L.length} ativos, ${held.length} ainda na carteira`;return ag}
+function renderCls(){const cs=[...new Set(ATV().map(a=>a.classe))].sort();
+  $('#clsBtns').innerHTML=cs.map(c=>`<button type="button" class="lnk" data-k="${esc('classe:'+c)}">${esc(c)}</button>`).join(' · ')}
+function renderAtv(){
+  const sec=$('#ativos');const L0=ATV();sec.hidden=!L0.length;if(!L0.length)return;
+  const f=$('#af').value,o=$('#ao').value;
+  let L=L0.filter(a=>f==='todos'||(f==='carteira'?a.em_carteira:!a.em_carteira));
+  const key={pior:(a,b)=>a.resultado-b.resultado,melhor:(a,b)=>b.resultado-a.resultado,pct:(a,b)=>(a.pct??0)-(b.pct??0),cdi:(a,b)=>(cmpAsset(a).CDI?.diff??0)-(cmpAsset(b).CDI?.diff??0),inv:(a,b)=>b.investido-a.investido}[o];L=[...L].sort(key);
+  const tot=L.reduce((s,a)=>s+a.resultado,0),neg=L.filter(a=>a.resultado<0).length;
+  renderCls();
+  $('#atvN').textContent=`${L.length} ativos · resultado somado ${brl(tot)} · ${neg} no prejuízo`;
+  $('#atvT').innerHTML=L.map(a=>`<tr><td><button type="button" class="lnk" data-k="${esc(a.chave)}">${esc(a.ativo)}</button></td><td><button type="button" class="lnk" style="font-weight:400" data-k="${esc('classe:'+a.classe)}">${esc(a.classe)}</button></td><td>${a.em_carteira?'Em carteira':'Encerrado'}</td><td class="n">${esc(brl(a.investido))}</td><td class="n">${esc(brl(a.recebido+a.proventos))}</td><td class="n">${a.em_carteira?esc(brl(a.valor_atual)):''}</td><td class="n ${cls(a.resultado)}">${esc(brl(a.resultado))}</td><td class="n ${a.pct==null?'':cls(a.pct)}">${pct(a.pct)}</td>${(()=>{const x=cmpAsset(a).CDI;return x?`<td class="n ${cls(x.diff)}">${x.diff>=0?'+':'−'}${esc(brl(Math.abs(x.diff)))}</td>`:'<td class="n">—</td>'})()}</tr>`).join('');
+}
+function openAsset(k){
+  const cl=String(k).startsWith('classe:')?k.slice(7):null;
+  const a=cl?aggClass(cl):ATV().find(x=>x.chave===k);
+  const ops=(D.operacoes||[]).filter(o=>cl?a.keys.has(o.chave):(o.chave===k||(a&&a.chave===o.chave))).sort(by);
+  const p=cl?null:(D.posicao||[]).find(x=>x.chave===k);
+  if(cl&&!a.lista.length)return;
+  if(!a&&!ops.length&&!p)return;
+  const dlg=$('#dlg'),nm=a?a.ativo:(p?p.ativo:short(ops[0].ativo));
+  $('#dT').textContent=nm;$('#dS').textContent=[a?.nome||p?.nome||'',a?.classe||p?.classe||'',a?(a.em_carteira?'em carteira':'posição encerrada'):''].filter(Boolean).join(' · ');
+  const K=[];
+  if(a){
+    K.push(['Investido',brl(a.investido),'compras e aplicações','']);
+    K.push(['Recebido',brl(a.recebido),'vendas, resgates e vencimentos','']);
+    K.push(['Proventos',brl(a.proventos),'dividendos, rendimentos e juros','']);
+    if(a.em_carteira){K.push(['Valor hoje',brl(a.valor_atual),cl?`custo ${brl(a.custo_atual)}`:a.preco_medio?`preço médio ${brl(a.preco_medio,2)}`:`custo ${brl(a.custo_atual)}`,'']);
+      K.push(['Se vender hoje',(a.aberto>=0?'+':'−')+brl(Math.abs(a.aberto)),a.custo_atual?`${pct(a.aberto/a.custo_atual)} sobre o custo, sem contar proventos`:'',cls(a.aberto)])}
+    else K.push(['Lucro nas vendas',(a.realizado>=0?'+':'−')+brl(Math.abs(a.realizado)),'sem contar proventos',cls(a.realizado)]);
+    K.push(['Resultado total',(a.resultado>=0?'+':'−')+brl(Math.abs(a.resultado)),a.pct==null?'':`${pct(a.pct)} sobre o investido, com proventos`,cls(a.resultado)]);
+  }
+  $('#dK').innerHTML=K.map(([t,v,s,c])=>`<div class="kpi"><span>${esc(t)}</span><b class="${c}">${esc(v)}</b><span>${esc(s)}</span></div>`).join('');
+  const notes=[];
+  if(cl){notes.push(`Soma de todos os ativos da classe ${cl}, inclusive os já vendidos. “Se vender hoje” considera só os que ainda estão na carteira.`);if(cl==='FII'&&ATV().some(x=>x.classe==='Fundo fechado'))notes.push('FIIs negociados no balcão (fora da bolsa) aparecem em “Fundo fechado”.')}
+  if(a&&a.estimado)notes.push('A data e o valor da aplicação foram estimados: a B3 não registrou a entrada.');
+  if(a&&a.classe==='Fundo fechado'&&a.em_carteira)notes.push('“Se vender hoje” usa o valor patrimonial da cota. Vendendo no balcão, o preço costuma sair com desconto.');
+  if(a&&a.classe==='Renda fixa privada'&&a.em_carteira)notes.push('Valor pela curva do título. Este CDB não tem resgate antes do vencimento.');
+  $('#dN').textContent=notes.join(' ');
+  if(a){const c=cmpAsset(a);const rows=[`<tr style="font-weight:600"><td>${esc(a.ativo)}</td><td class="n ${cls(a.resultado)}">${esc(brl(a.resultado))}</td><td class="n">${pct(a.pct)}</td><td class="n">—</td></tr>`];
+    for(const[k,l]of BM){const x=c[k];if(x===undefined)continue;
+      rows.push(x?`<tr${k==='CDI'?' style="background:var(--soft)"':''}><td>${esc(l)}</td><td class="n ${cls(x.res)}">${esc(brl(x.res))}</td><td class="n">${pct(x.pct)}</td><td class="n ${cls(x.diff)}">${x.diff>=0?(cl?'a classe ganhou por ':'o ativo ganhou por '):(cl?'a classe perdeu por ':'o ativo perdeu por ')}${esc(brl(Math.abs(x.diff)))}</td></tr>`:`<tr><td>${esc(l)}</td><td colspan="3" class="mut">o índice só tem dados a partir de ${esc(((D.benchmarks||{})[k]||[])[0]?.data?.split('-').reverse().join('/')||'—')}, depois da primeira compra</td></tr>`)}
+    $('#dB').innerHTML=rows.join('')}else $('#dB').innerHTML='';
+  let q=0;const num=v=>v==null||v===''?'':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:4});
+  $('#dO').innerHTML=ops.map(o=>{const qq=+o.quantidade||0;if(/Compra|Subscri/.test(o.tipo))q+=qq;else if(/Venda/.test(o.tipo)||(/Resgate|Vencimento/.test(o.tipo)&&o.custo!=null&&o.preco_medio!=null))q-=qq;
+    return `<tr><td style="white-space:nowrap">${esc(String(o.data).split('-').reverse().join('/'))}</td><td>${cl?`<button type="button" class="lnk" data-k="${esc(o.chave)}">${esc(short(o.ativo))}</button> · `:''}${esc(o.tipo)}</td><td>${esc(o.corretora)}</td><td class="n">${esc(num(o.quantidade))}</td><td class="n">${o.preco==null?'':esc(brl(o.preco,2))}</td><td class="n">${o.valor==null?'':esc(brl(o.valor,2))}</td><td class="n">${o.preco_medio?esc(brl(o.preco_medio,2)):''}</td><td class="n">${resCell(o)}</td></tr>`}).join('')||'<tr><td colspan="8" class="mut">Nenhuma operação registrada.</td></tr>';
+  $('#dC').textContent=`${ops.length} movimentações`;
+  $('#dAw').hidden=!cl;
+  if(cl)$('#dA').innerHTML=[...a.lista].sort((x,y)=>x.resultado-y.resultado).map(x=>{const c=cmpAsset(x).CDI;return `<tr><td><button type="button" class="lnk" data-k="${esc(x.chave)}">${esc(x.ativo)}</button></td><td>${x.em_carteira?'Em carteira':'Encerrado'}</td><td class="n">${esc(brl(x.investido))}</td><td class="n ${cls(x.resultado)}">${esc(brl(x.resultado))}</td><td class="n">${pct(x.pct)}</td><td class="n ${c?cls(c.diff):''}">${c?(c.diff>=0?'+':'−')+esc(brl(Math.abs(c.diff))):'—'}</td></tr>`}).join('');
+  document.documentElement.style.overflow='hidden';
+  if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');
+  dlg.scrollTop=0;
+}
+function opts(sel,label,vals){sel.innerHTML=`<option value="">${label}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}
+function load(data,label){
+  try{S=prep(data)}catch(err){$('#src').textContent='Não consegui ler o arquivo: '+err.message;return}
+  D=data;shown=100;for(const k in benchCache)delete benchCache[k];const P=S.P;$('#from').min=$('#to').min=P[0].data.slice(0,7);$('#from').max=$('#to').max=P[P.length-1].data.slice(0,7);
+  $('#from').value=P[0].data.slice(0,7);$('#to').value=P[P.length-1].data.slice(0,7);
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==='0'));
+  opts($('#ft'),'Todos os tipos',(D.operacoes||[]).map(o=>o.tipo));opts($('#fc'),'Todas as classes',(D.operacoes||[]).map(o=>o.classe));
+  $('#src').textContent=label;render();
+}
+// ---- versões guardadas só neste navegador (IndexedDB) ----
+let dbp=null;
+function db(){if(dbp)return dbp;dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('raiox-carteira',1);r.onupgradeneeded=()=>r.result.createObjectStore('versoes',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});return dbp}
+function tx(mode,fn){return db().then(d=>new Promise((ok,no)=>{const t=d.transaction('versoes',mode),st=t.objectStore('versoes');const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}))}
+const listV=()=>tx('readonly',st=>st.getAll()).then(a=>(a||[]).map(({id,salvo_em,nome,hash,resumo})=>({id,salvo_em,nome,hash,resumo})).sort((x,y)=>y.id-x.id));
+const getV=id=>tx('readonly',st=>st.get(id));
+const delV=id=>tx('readwrite',st=>st.delete(id));
+const clrV=()=>tx('readwrite',st=>st.clear());
+async function hashText(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return 'h'+(h>>>0).toString(16)+t.length}}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+async function saveVersion(text,nome,data){
+  const hash=await hashText(text);const vs=await listV();const same=vs.find(v=>v.hash===hash);
+  if(same){lsSet('raiox-versao',String(same.id));return same.id}
+  const P=(data.patrimonio||[]).slice().sort(by),last=P[P.length-1]||{};
+  const id=await tx('readwrite',st=>st.add({salvo_em:new Date().toISOString(),nome,hash,resumo:{patrimonio:+last.valor||0,data:last.data||''},texto:text}));
+  lsSet('raiox-versao',String(id));return id}
+const fmtV=v=>`${new Date(v.salvo_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})} · ${v.nome} · ${brl(v.resumo?.patrimonio||0)}${v.resumo?.data?' em '+String(v.resumo.data).split('-').reverse().join('/'):''}`;
+async function refreshVers(sel){let vs=[];try{vs=await listV()}catch(e){$('#vers').hidden=true;return}
+  $('#vers').hidden=!vs.length;$('#verSel').innerHTML=vs.map(v=>`<option value="${v.id}">${esc(fmtV(v))}</option>`).join('');
+  if(sel!=null)$('#verSel').value=String(sel);resetDelBtns()}
+function resetDelBtns(){$('#verDel').textContent='Apagar esta versão';$('#verDel').classList.remove('warn');$('#verAll').textContent='Apagar todas';$('#verAll').classList.remove('warn')}
+async function openVersion(id){const v=await getV(id);if(!v)return false;let j;try{j=JSON.parse(v.texto)}catch(e){return false}
+  load(j,`Versão salva neste navegador: ${v.nome}, de ${new Date(v.salvo_em).toLocaleString('pt-BR')}. Nada sai do seu computador.`);lsSet('raiox-versao',String(id));$('#verSel').value=String(id);return true}
+$('#verSel').addEventListener('change',e=>{resetDelBtns();openVersion(+e.target.value)});
+$('#verDel').addEventListener('click',async()=>{const b=$('#verDel');if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='Clique de novo para apagar';return}
+  const id=+$('#verSel').value;await delV(id);const vs=await listV();await refreshVers(vs[0]?.id);if(vs[0])openVersion(vs[0].id);else{lsSet('raiox-versao',null);load(sample(),'Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.')}});
+$('#verAll').addEventListener('click',async()=>{const b=$('#verAll');if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='Clique de novo para apagar tudo';return}
+  await clrV();lsSet('raiox-versao',null);await refreshVers();load(sample(),'Dados de exemplo, inventados. Todas as versões foram apagadas deste navegador.')});
+function readFile(f,again){if(!f)return;lastFile=f;f.text().then(async t=>{let j;try{j=JSON.parse(t)}catch(e){$('#src').textContent='Esse arquivo não é um JSON válido.';return}
+  const keep=again?[$('#from').value,$('#to').value]:null;load(j,`Arquivo: ${f.name}, lido às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}. Os dados ficam só neste navegador.`);
+  if(keep&&S){$('#from').value=keep[0];$('#to').value=keep[1];render()}$('#reload').hidden=false;
+  if(S){try{const id=await saveVersion(t,f.name,j);await refreshVers(id);$('#src').textContent+=' Guardado neste navegador como versão.'}catch(e){$('#src').textContent+=' (Não foi possível guardar neste navegador.)'}}}).catch(()=>{$('#src').textContent='Não consegui ler o arquivo de novo. Abra o carteira.json outra vez.';$('#reload').hidden=true;fh=null;lastFile=null})}
+$('#file').addEventListener('change',e=>{fh=null;readFile(e.target.files[0])});
+$('label[for=file]').addEventListener('click',async e=>{if(!window.showOpenFilePicker)return;e.preventDefault();try{[fh]=await showOpenFilePicker({types:[{description:'Carteira',accept:{'application/json':['.json']}}]});readFile(await fh.getFile())}catch(err){if(err&&err.name==='AbortError')return;fh=null;$('#file').click()}});
+$('#reload').addEventListener('click',async()=>{try{if(fh)return readFile(await fh.getFile(),true);if(lastFile)return readFile(lastFile,true)}catch(e){}$('#file').click()});
+$('#more').addEventListener('click',()=>{shown+=100;renderOps()});
+document.addEventListener('click',e=>{const b=e.target.closest('.lnk');if(b&&D)openAsset(b.dataset.k)});
+$('#dX').addEventListener('click',()=>{const d=$('#dlg');d.close?d.close():d.removeAttribute('open');document.documentElement.style.overflow=''});
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dX').click()});
+$('#dlg').addEventListener('close',()=>{document.documentElement.style.overflow=''});
+['#af','#ao'].forEach(id=>$(id).addEventListener('change',()=>D&&renderAtv()));
+$('#goPos').addEventListener('click',()=>{const el=$('#posicao');if(el.hidden){$('#src').textContent='O arquivo carregado não tem a posição atual. Gere o carteira.json de novo.';return}el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+const dz=$('#drop');dz.addEventListener('dragover',e=>e.preventDefault());dz.addEventListener('drop',async e=>{e.preventDefault();const it=e.dataTransfer.items&&e.dataTransfer.items[0];fh=null;try{if(it&&it.getAsFileSystemHandle){const h=await it.getAsFileSystemHandle();if(h&&h.kind==='file'){fh=h;return readFile(await h.getFile())}}}catch(err){}readFile(e.dataTransfer.files[0])});
+$('#demo').addEventListener('click',()=>{$('#reload').hidden=true;load(sample(),'Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.')});
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;document.querySelectorAll('#seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));const P=S.P,last=P[P.length-1].data;$('#to').value=last.slice(0,7);if(b.dataset.m==='0')$('#from').value=P[0].data.slice(0,7);else{const d=new Date(+last.slice(0,4),+last.slice(5,7)-1-+b.dataset.m,1);$('#from').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}render()});
+['#from','#to'].forEach(id=>$(id).addEventListener('change',()=>{if(!S)return;document.querySelectorAll('#seg button').forEach(x=>x.setAttribute('aria-pressed',false));render()}));
+['#q','#ft','#fc'].forEach(id=>$(id).addEventListener('input',()=>{shown=100;D&&renderOps()}));
+const rethemes=()=>{if(S){for(const k in charts){charts[k].dispose();delete charts[k]}render()}};
+const themeObs=new MutationObserver(rethemes);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',rethemes);
+if(window.echarts){(async()=>{try{const vs=await listV();await refreshVers(+lsGet('raiox-versao')||vs[0]?.id);
+    if(vs.length){const want=+lsGet('raiox-versao');if(await openVersion(vs.some(v=>v.id===want)?want:vs[0].id))return}}catch(e){}
+  load(sample(),'Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.')})()}else $('#headline').textContent='Não consegui carregar a biblioteca de gráficos.';
+}
+</script>
+</body>
+</html>
