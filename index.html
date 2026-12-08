@@ -62,7 +62,7 @@ body:not([data-v=geral]):not([data-v=comparar]) .period{display:none}
 
 .content{padding:22px 28px 40px}
 .view{display:none;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start}
-body[data-v=geral] #v-geral,body[data-v=comparar] #v-comparar,body[data-v=posicao] #v-posicao,body[data-v=ativos] #v-ativos,body[data-v=ops] #v-ops,body[data-v=dados] #v-dados{display:grid}
+body[data-v=geral] #v-geral,body[data-v=comparar] #v-comparar,body[data-v=posicao] #v-posicao,body[data-v=ativos] #v-ativos,body[data-v=ops] #v-ops,body[data-v=dados] #v-dados,body[data-v=b3] #v-b3{display:grid}
 .s12{grid-column:span 12}.s8{grid-column:span 8}.s7{grid-column:span 7}.s6{grid-column:span 6}.s5{grid-column:span 5}.s4{grid-column:span 4}
 .card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px}
 .card[hidden]{display:none}
@@ -105,6 +105,18 @@ details summary{cursor:pointer;font-weight:600}
 details p{max-width:80ch}
 pre{background:var(--soft);padding:14px;border-radius:8px;font-size:12.5px;overflow:auto}
 
+.src a.b3{font-size:12px;color:#7fd0d5;text-align:center}
+.step{position:relative;align-self:stretch}
+.step .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--panel);font-weight:700;font-size:13px;margin-bottom:10px}
+.step h2{font-size:15px;margin-bottom:8px}
+.step ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.step a,.insight a{color:var(--acc)}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+mark{background:color-mix(in srgb,#f5c542 35%,transparent);color:inherit;padding:0 3px;border-radius:3px}
+#prompt{white-space:pre-wrap;max-height:460px;margin:0;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+button.primary{background:var(--acc);color:var(--panel);border-color:var(--acc);font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+
 /* botão de informação + cartão flutuante */
 .info{display:inline-grid;place-items:center;width:17px;height:17px;min-height:0;padding:0;margin-left:4px;border-radius:50%;border:1px solid var(--mut);background:transparent;color:var(--mut);font:italic 600 11px/1 Georgia,serif;vertical-align:1px;text-transform:none;letter-spacing:0}
 .info:hover,.info[aria-expanded=true]{border-color:var(--acc);color:var(--acc);background:var(--accs)}
@@ -136,6 +148,7 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     <a href="#/posicao"><svg viewBox="0 0 24 24"><path d="M12 3v9l7 4"/><circle cx="12" cy="12" r="9"/></svg>Posição atual</a>
     <a href="#/ativos"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Resultado por ativo</a>
     <a href="#/ops"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Operações</a>
+    <a href="#/b3"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Conectar à B3</a>
     <a href="#/dados"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Dados e versões</a>
   </nav>
   <div class="src">
@@ -143,6 +156,7 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
     <p id="src">Dados de exemplo, inventados. Carregue o seu arquivo para ver a sua carteira.</p>
     <label for="file">Abrir carteira.json</label><input type="file" id="file" accept=".json,application/json">
     <button id="reload" type="button" hidden>Recarregar arquivo</button>
+    <a class="b3" href="#/b3">Ainda não tem o arquivo? Conectar à B3</a>
   </div>
 </aside>
 
@@ -228,6 +242,68 @@ html:has(#dlg[open]),html:has(#dlg[open]) body{overflow:hidden}
       <div class="ch"><div class="flt"><input id="q" type="search" placeholder="Buscar ativo ou corretora" aria-label="Buscar"><select id="ft" aria-label="Tipo"></select><select id="fc" aria-label="Classe"></select></div><p class="mut" id="opsN" style="margin:0"></p></div>
       <div class="tw"><table><thead><tr><th>Data</th><th>Tipo</th><th>Ativo</th><th>Classe</th><th>Corretora</th><th class="n">Qtd.</th><th class="n">Preço</th><th class="n">Valor</th><th class="n">Lucro/prejuízo</th></tr></thead><tbody id="ops"></tbody></table></div>
       <p style="text-align:center;margin:14px 0 0"><button id="more" type="button" hidden>Mostrar mais 100</button></p>
+    </div>
+  </section>
+
+  <!-- CONECTAR À B3 -->
+  <section class="view" id="v-b3">
+    <div class="card s12 insight"><b></b><p style="margin:0">A B3 não tem uma API aberta para pessoas físicas, então a “conexão” é em três passos: você baixa dois extratos, um agente de IA no seu computador (Claude Code, Codex ou similar) monta o <code>carteira.json</code>, e você abre o arquivo aqui. Os extratos e o arquivo gerado ficam no seu computador; este site não recebe nada.</p></div>
+    <div class="card s4 step">
+      <span class="num">1</span>
+      <h2>Baixe os extratos da B3</h2>
+      <ol>
+        <li>Entre na <a href="https://www.investidor.b3.com.br/" target="_blank" rel="noopener">Área do Investidor da B3</a> com a sua conta gov.br.</li>
+        <li><b>Extratos › Movimentação:</b> filtre o período inteiro, desde a primeira operação, e baixe em Excel. Se o site limitar o período, baixe em partes: o agente junta tudo.</li>
+        <li><b>Minha carteira › Posição:</b> baixe em Excel.</li>
+        <li>Guarde os arquivos numa pasta só e anote o caminho dela.</li>
+      </ol>
+    </div>
+    <div class="card s4 step">
+      <span class="num">2</span>
+      <h2>Peça ao seu agente para montar o arquivo</h2>
+      <p class="mut">Use um agente que rode comandos no seu computador, como o Claude Code. Copie o prompt abaixo, troque o caminho entre colchetes pelo da sua pasta e cole no agente.</p>
+      <p class="mut">Ele baixa o código deste painel, busca as cotações públicas (Yahoo Finance, Banco Central, Tesouro Transparente), roda o conversor e confere o resultado com a sua posição na B3.</p>
+    </div>
+    <div class="card s4 step">
+      <span class="num">3</span>
+      <h2>Abra o resultado aqui</h2>
+      <p class="mut">No fim, o agente informa onde salvou o <code>carteira.json</code>. Clique em <b>Abrir carteira.json</b>, na barra lateral, ou arraste o arquivo para a página.</p>
+      <p class="mut">Para atualizar depois, baixe extratos novos e peça ao agente para rodar o conversor de novo. As versões anteriores ficam guardadas em <a href="#/dados">Dados e versões</a>.</p>
+    </div>
+    <div class="card s12">
+      <div class="ch"><div><h2>Prompt para o agente</h2><p class="mut">Troque <mark>[CAMINHO DA PASTA COM OS EXTRATOS]</mark> antes de enviar.</p></div><button type="button" id="copyPrompt" class="primary">Copiar prompt</button></div>
+<pre id="prompt">Quero gerar o arquivo carteira.json do painel Raio-X da Carteira a partir dos meus extratos da B3. Faça tudo localmente, no meu computador.
+
+Contexto
+- Código do painel e do conversor: https://github.com/rafaellehmkuhl/raio-x-carteira (README.md e scripts/build.py explicam os formatos).
+- Meus extratos da B3, em Excel, estão em: [CAMINHO DA PASTA COM OS EXTRATOS]
+  - Movimentação (Extratos > Movimentação), possivelmente em mais de um arquivo
+  - Posição (Minha carteira > Posição)
+
+Passos
+1. Clone o repositório numa pasta nova e leia README.md e scripts/build.py inteiros antes de começar.
+2. Copie os extratos para b3-raw/ com os nomes movimentacao-AAAA-MM-DD.xlsx e posicao-AAAA-MM-DD.xlsx (data de hoje). Se houver mais de um arquivo de movimentação, junte todos num só, com o cabeçalho uma vez e sem linhas duplicadas.
+3. Instale a dependência openpyxl (num ambiente virtual, se preferir).
+4. Baixe as séries públicas de mercado para mercado/, no formato que o README descreve. O início de todas é 6 meses antes da primeira operação da movimentação.
+   a) precos-yahoo-AAAA-MM-DD.json: para cada ação, FII, ETF e BDR da movimentação (ticker + ".SA"; ignore recibos de subscrição, como XXXX12 e XXXX13), e também para ^BVSP, ^GSPC e XFIX11.SA, chame
+      https://query1.finance.yahoo.com/v8/finance/chart/{SÍMBOLO}?interval=1d&amp;period1={unix do início}&amp;period2={unix de hoje}&amp;events=split
+      e grave {"SÍMBOLO": {"t": timestamp, "c": indicators.quote[0].close, "ev": {"splits": events.splits}}}. Use um User-Agent de navegador e espere meio segundo entre chamadas. Ativos sem dados (deslistados) podem ficar de fora: o conversor usa o último preço negociado.
+   b) bcb-mensal.json, a partir das séries SGS do Banco Central:
+      https://api.bcb.gov.br/dados/serie/bcdata.sgs.{CÓDIGO}/dados?formato=json&amp;dataInicial=dd/mm/aaaa&amp;dataFinal=dd/mm/aaaa
+      (12 = CDI diário em % ao dia; 433 = IPCA mensal em %; 1 = dólar PTAX venda diário; séries diárias aceitam no máximo 10 anos por chamada.)
+      Grave {"meses": ["AAAA-MM", ...], "CDI_indice": [...], "IPCA_indice": [...], "PTAX": [...]}, com um valor por mês até o mês atual:
+      CDI_indice = índice acumulado começando em 1000 e multiplicado por (1 + taxa/100) a cada dia útil, no último dia útil do mês;
+      IPCA_indice = índice acumulado começando em 100 e multiplicado por (1 + IPCA do mês/100);
+      PTAX = cotação do último dia útil do mês.
+   c) PrecoTaxaTesouroDireto.csv, do Tesouro Transparente:
+      https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv
+5. Rode python3 scripts/build.py. Se der erro, leia a mensagem e corrija os arquivos de entrada. Não mude a lógica do script sem me perguntar.
+6. Leia dados/conferencia.txt. Se houver diferenças de quantidade contra a posição da B3 (recibos convertidos, incorporações, títulos resgatados fora da B3, fundos de balcão sem registro de aplicação), proponha o manual/ajustes.json descrito no README, explique cada ajuste e só aplique depois que eu concordar. Rode o build de novo.
+7. Me mostre um resumo da conferência (diferenças restantes, ativos sem preço, estimativas) e o caminho completo de dados/carteira.json. Eu abro o arquivo no painel.
+
+Regras
+- Meus dados financeiros não saem do meu computador: não envie as planilhas nem o carteira.json para nenhum serviço e não faça commit nem push deles.
+- Só baixe dados públicos de mercado. Não use login nem senha meus em nenhum site.</pre>
     </div>
   </section>
 
@@ -393,7 +469,7 @@ function render(){
   for(const v of ['posicao','ativos'])$(`.nav a[href="#/${v}"]`).hidden=$('#'+v).hidden;
   route();
 }
-const VIEWS={geral:'Visão geral',comparar:'Contra os índices',posicao:'Posição atual',ativos:'Resultado por ativo',ops:'Operações',dados:'Dados e versões'};
+const VIEWS={geral:'Visão geral',comparar:'Contra os índices',posicao:'Posição atual',ativos:'Resultado por ativo',ops:'Operações',b3:'Conectar à B3',dados:'Dados e versões'};
 function route(){let v=location.hash.replace('#/','');const a=$(`.nav a[href="#/${v}"]`);if(!VIEWS[v]||(a&&a.hidden))v='geral';
   document.body.dataset.v=v;$('#vt').textContent=VIEWS[v];document.title=`${VIEWS[v]} · Raio-X da Carteira`;
   document.querySelectorAll('.nav a').forEach(x=>x.getAttribute('href')==='#/'+v?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'))}
@@ -541,6 +617,9 @@ function ib(k){return INFO[k]?`<button type="button" class="info" data-i="${esc(
  document.addEventListener('click',e=>{const b=e.target.closest('.info');if(b){e.stopPropagation();if(pinned&&cur===b)return hide();show(b);pinned=true;return}if(!e.target.closest('#tip'))hide()},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur){e.preventDefault();e.stopPropagation();const b=cur;hide();b.focus()}},true);
  addEventListener('scroll',()=>{if(cur)place(cur)},true);addEventListener('resize',()=>cur&&place(cur))}
+$('#copyPrompt').addEventListener('click',async e=>{const b=e.currentTarget;
+  try{await navigator.clipboard.writeText($('#prompt').textContent);b.textContent='Copiado!'}catch(err){getSelection().selectAllChildren($('#prompt'));b.textContent='Selecionado: use Cmd+C'}
+  setTimeout(()=>b.textContent='Copiar prompt',2500)});
 function opts(sel,label,vals){sel.innerHTML=`<option value="">${label}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}
 function load(data,label){
   try{S=prep(data)}catch(err){$('#src').textContent='Não consegui ler o arquivo: '+err.message;return}
